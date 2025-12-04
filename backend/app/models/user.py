@@ -27,10 +27,10 @@ class User(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     
-    # Relationships (will be added in Phase 2 and 3)
-    # orders = db.relationship('Order', backref='user', lazy=True, cascade='all, delete-orphan')
-    # carts = db.relationship('Cart', backref='user', lazy=True, cascade='all, delete-orphan')
-    # loyalty_points = db.relationship('LoyaltyPoint', backref='user', uselist=False, cascade='all, delete-orphan')
+    # Relationships
+    orders = db.relationship('Order', backref='user', lazy=True, cascade='all, delete-orphan')
+    carts = db.relationship('Cart', backref='user', lazy=True, cascade='all, delete-orphan')
+    # loyalty_points = db.relationship('LoyaltyPoint', backref='user', uselist=False, cascade='all, delete-orphan')  # Phase 3
     
     def __repr__(self):
         return f'<User {self.email}>'

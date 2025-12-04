@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Phase 2 Frontend Simulation Test</title>
+    <style>
+        body {
+            font-family: Arial;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        .output {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 4px;
+            border-left: 4px solid #007bff;
+        }
+
+        .success {
+            border-left-color: #28a745;
+        }
+
+        .error {
+            border-left-color: #dc3545;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        h2 {
+            color: #333;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🎯 Phase 2 Frontend Simulation Test</h1>
+        <p>This simulates how a real frontend would interact with your backend APIs.</p>
+
+        <h2>Step 1: Authentication</h2>
+        <button onclick="registerAdmin()">Register Admin</button>
+        <button onclick="loginAdmin()">Login Admin</button>
+        <button onclick="registerCustomer()">Register Customer</button>
+        <button onclick="loginCustomer()">Login Customer</button>
+        <div id="auth-output" class="output"></div>
+
+        <h2>Step 2: Inventory Management (Admin)</h2>
+        <button onclick="addToy()">Add Toy</button>
+        <button onclick="getToys()">Get All Toys</button>
+        <button onclick="getLowStock()">Check Low Stock</button>
+        <div id="inventory-output" class="output"></div>
+
+        <h2>Step 3: Shopping Cart (Customer)</h2>
+        <button onclick="addToCart()">Add to Cart</button>
+        <button onclick="viewCart()">View Cart</button>
+        <div id="cart-output" class="output"></div>
+
+        <h2>Step 4: Checkout & Orders (Customer)</h2>
+        <button onclick="checkout()">Checkout</button>
+        <button onclick="viewOrders()">View Order History</button>
+        <div id="order-output" class="output"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5000';
+        let adminToken = '';
+        let customerToken = '';
+        let toyId = 0;
+
+        function displayOutput(elementId, message, isSuccess = true) {
+            const element = document.getElementById(elementId);
+            element.className = 'output ' + (isSuccess ? 'success' : 'error');
+            element.innerHTML = '<pre>' + message + '</pre>';
+        }
+
+        async function registerAdmin() {
+            try {
+                const response = await fetch(`${API_URL}/api/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'admin@frontend.com',
+                        password: 'Admin123',
+                        name: 'Admin User',
+                        address: '123 Admin St',
+                        role: 'admin'
+                    })
+                });
+                const data = await response.json();
+                displayOutput('auth-output', '✓ Admin Registered\n' + JSON.stringify(data, null, 2), data.success);
+            } catch (error) {
+                displayOutput('auth-output', '✗ Error: ' + error.message, false);
+            }
+        }
+
+        async function loginAdmin() {
+            try {
+                const response = await fetch(`${API_URL}/api/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'admin@frontend.com',
+                        password: 'Admin123'
+                    })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    adminToken = data.data.access_token;
+                    displayOutput('auth-output', '✓ Admin Logged In\nToken: ' + adminToken.substring(0, 50) + '...', true);
+                } else {
+                    displayOutput('auth-output', '✗ Login Failed\n' + JSON.stringify(data, null, 2), false);
+                }
+            } catch (error) {
+                displayOutput('auth-output', '✗ Error: ' + error.message, false);
+            }
+        }
+
+        async function registerCustomer() {
+            try {
+                const response = await fetch(`${API_URL}/api/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'customer@frontend.com',
+                        password: 'Customer123',
+                        name: 'John Doe',
+                        address: '456 Customer Ave'
+                    })
+                });
+                const data = await response.json();
+                displayOutput('auth-output', '✓ Customer Registered\n' + JSON.stringify(data, null, 2), data.success);
+            } catch (error) {
+                displayOutput('auth-output', '✗ Error: ' + error.message, false);
+            }
+        }
+
+        async function loginCustomer() {
+            try {
+                const response = await fetch(`${API_URL}/api/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'customer@frontend.com',
+                        password: 'Customer123'
+                    })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    customerToken = data.data.access_token;
+                    displayOutput('auth-output', '✓ Customer Logged In\nToken: ' + customerToken.substring(0, 50) + '...', true);
+                } else {
+                    displayOutput('auth-output', '✗ Login Failed\n' + JSON.stringify(data, null, 2), false);
+                }
+            } catch (error) {
+                displayOutput('auth-output', '✗ Error: ' + error.message, false);
+            }
+        }
+
+        async function addToy() {
+            if (!adminToken) {
+                displayOutput('inventory-output', '✗ Please login as admin first!', false);
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/api/inventory`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${adminToken}`
+                    },
+                    body: JSON.stringify({
+                        category_id: 1,
+                        name: 'Frontend Test Toy',
+                        price: 19.99,
+                        stock: 100,
+                        attributes: { color: 'blue', age: '3+' }
+                    })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    toyId = data.data.toy_id;
+                    displayOutput('inventory-output', '✓ Toy Added (ID: ' + toyId + ')\n' + JSON.stringify(data, null, 2), true);
+                } else {
+                    displayOutput('inventory-output', '✗ Failed\n' + JSON.stringify(data, null, 2), false);
+                }
+            } catch (error) {
+                displayOutput('inventory-output', '✗ Error: ' + error.message, false);
+            }
+        }
+
+        async function getToys() {
+            if (!customerToken) {
+                displayOutput('inventory-output', '✗ Please login as customer first!', false);
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/api/inventory`, {
+                    headers: { 'Authorization': `Bearer ${customerToken}` }
+                });
+                const data = await response.json();
+                displayOutput('inventory-output', '✓ Toys Retrieved\n' + JSON.stringify(data, null, 2), data.success);
+            } catch (error) {
+                displayOutput('inventory-output', '✗ Error: ' + error.message, false);
+            }
+        }
+
+        async function getLowStock() {
+            if (!adminToken) {
+                displayOutput('inventory-output', '✗ Please login as admin first!', false);
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/api/inventory/low-stock`, {
+                    headers: { 'Authorization': `Bearer ${adminToken}` }
+                });
+                const data = await response.json();
+                displayOutput('inventory-output', '✓ Low Stock Items\n' + JSON.stringify(data, null, 2), data.success);
+            } catch (error) {
+                displayOutput('inventory-output', '✗ Error: ' + error.message, false);
+            }
+        }
+
+        async function addToCart() {
+            if (!customerToken) {
+                displayOutput('cart-output', '✗ Please login as customer first!', false);
+                return;
+            }
+            if (!toyId) {
+                displayOutput('cart-output', '✗ Please add a toy first!', false);
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/api/cart/add`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${customerToken}`
+                    },
+                    body: JSON.stringify({ toy_id: toyId, quantity: 2 })
+                });
+                const data = await response.json();
+                displayOutput('cart-output', '✓ Added to Cart\n' + JSON.stringify(data, null, 2), data.success);
+            } catch (error) {
+                displayOutput('cart-output', '✗ Error: ' + error.message, false);
+            }
+        }
+
+        async function viewCart() {
+            if (!customerToken) {
+                displayOutput('cart-output', '✗ Please login as customer first!', false);
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/api/cart`, {
+                    headers: { 'Authorization': `Bearer ${customerToken}` }
+                });
+                const data = await response.json();
+                displayOutput('cart-output', '✓ Cart Contents\n' + JSON.stringify(data, null, 2), data.success);
+            } catch (error) {
+                displayOutput('cart-output', '✗ Error: ' + error.message, false);
+            }
+        }
+
+        async function checkout() {
+            if (!customerToken) {
+                displayOutput('order-output', '✗ Please login as customer first!', false);
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/api/orders/checkout`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${customerToken}`
+                    },
+                    body: JSON.stringify({ shipping_address: '456 Customer Ave, Test City, 12345' })
+                });
+                const data = await response.json();
+                displayOutput('order-output', '✓ Order Placed\n' + JSON.stringify(data, null, 2), data.success);
+            } catch (error) {
+                displayOutput('order-output', '✗ Error: ' + error.message, false);
+            }
+        }
+
+        async function viewOrders() {
+            if (!customerToken) {
+                displayOutput('order-output', '✗ Please login as customer first!', false);
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/api/orders`, {
+                    headers: { 'Authorization': `Bearer ${customerToken}` }
+                });
+                const data = await response.json();
+                displayOutput('order-output', '✓ Order History\n' + JSON.stringify(data, null, 2), data.success);
+            } catch (error) {
+                displayOutput('order-output', '✗ Error: ' + error.message, false);
+            }
+        }
+    </script>
+</body>
+
+</html>

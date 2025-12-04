@@ -37,6 +37,10 @@ class Config:
     JWT_TOKEN_LOCATION = ['headers']
     JWT_HEADER_NAME = 'Authorization'
     JWT_HEADER_TYPE = 'Bearer'
+    JWT_ERROR_MESSAGE_KEY = 'message'
+    
+    # Disable CSRF protection for JWT (API only)
+    JWT_COOKIE_CSRF_PROTECT = False
     
     # Email Configuration
     MAIL_SERVER = os.getenv('MAIL_SERVER', 'smtp.gmail.com')

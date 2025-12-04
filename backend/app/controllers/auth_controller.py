@@ -91,7 +91,7 @@ class AuthController:
         GET /api/auth/me
         Get current user profile
         """
-        user_id = get_jwt_identity()
+        user_id = int(get_jwt_identity())
         user = AuthService.get_user_by_id(user_id)
         
         if user:
@@ -113,7 +113,7 @@ class AuthController:
         PUT /api/auth/profile
         Update user profile
         """
-        user_id = get_jwt_identity()
+        user_id = int(get_jwt_identity())
         data = request.get_json()
         
         name = data.get('name')
@@ -141,7 +141,7 @@ class AuthController:
         POST /api/auth/change-password
         Change user password
         """
-        user_id = get_jwt_identity()
+        user_id = int(get_jwt_identity())
         data = request.get_json()
         
         # Validate required fields

@@ -95,8 +95,9 @@ class AuthService:
             return None, None, "Invalid email or password"
         
         # Generate JWT token (24-hour expiration)
+        # Convert user_id to string as JWT requires string identity
         access_token = create_access_token(
-            identity=user.user_id,
+            identity=str(user.user_id),
             additional_claims={'role': user.role}
         )
         
