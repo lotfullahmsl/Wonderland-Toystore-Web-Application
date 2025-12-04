@@ -1,1 +1,6 @@
-# Controllers package
+"""
+Controllers Package
+"""
+from app.controllers.auth_controller import AuthController
+
+__all__ = ['AuthController']

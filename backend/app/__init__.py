@@ -1,48 +1,71 @@
-# Flask application factory
+"""
+Flask Application Factory
+"""
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
-from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager
+from flask_bcrypt import Bcrypt
 from flask_mail import Mail
 from flask_cors import CORS
-from flask_socketio import SocketIO
+from app.config import config
 
 # Initialize extensions
 db = SQLAlchemy()
-bcrypt = Bcrypt()
 jwt = JWTManager()
+bcrypt = Bcrypt()
 mail = Mail()
-socketio = SocketIO()
 
 def create_app(config_name='development'):
-    """Create and configure Flask application"""
+    """
+    Application factory pattern
+    """
     app = Flask(__name__)
     
     # Load configuration
-    app.config.from_object(f'app.config.{config_name.capitalize()}Config')
+    app.config.from_object(config[config_name])
     
     # Initialize extensions
     db.init_app(app)
-    bcrypt.init_app(app)
     jwt.init_app(app)
+    bcrypt.init_app(app)
     mail.init_app(app)
     CORS(app)
-    socketio.init_app(app, cors_allowed_origins="*")
     
-    # Register blueprints
-    from app.routes import auth_routes, inventory_routes, order_routes, cart_routes
-    from app.routes import report_routes, promo_routes, loyalty_routes, supplier_routes
-    from app.routes import ai_insights_routes, admin_routes
+    # Register error handlers for JWT
+    @jwt.expired_token_loader
+    def expired_token_callback(jwt_header, jwt_payload):
+        from flask import jsonify
+        return jsonify({
+            'success': False,
+            'message': 'Token has expired',
+            'error_code': 'TOKEN_EXPIRED'
+        }), 401
     
-    app.register_blueprint(auth_routes.bp)
-    app.register_blueprint(inventory_routes.bp)
-    app.register_blueprint(order_routes.bp)
-    app.register_blueprint(cart_routes.bp)
-    app.register_blueprint(report_routes.bp)
-    app.register_blueprint(promo_routes.bp)
-    app.register_blueprint(loyalty_routes.bp)
-    app.register_blueprint(supplier_routes.bp)
-    app.register_blueprint(ai_insights_routes.bp)
-    app.register_blueprint(admin_routes.bp)
+    @jwt.invalid_token_loader
+    def invalid_token_callback(error):
+        from flask import jsonify
+        return jsonify({
+            'success': False,
+            'message': 'Invalid token',
+            'error_code': 'INVALID_TOKEN'
+        }), 401
+    
+    @jwt.unauthorized_loader
+    def unauthorized_callback(error):
+        from flask import jsonify
+        return jsonify({
+            'success': False,
+            'message': 'Missing authorization token',
+            'error_code': 'MISSING_TOKEN'
+        }), 401
+    
+    # Register blueprints (routes)
+    with app.app_context():
+        from app.routes import auth_routes
+        
+        app.register_blueprint(auth_routes.bp)
+        
+        # Create database tables
+        db.create_all()
     
     return app
