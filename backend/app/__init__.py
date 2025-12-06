@@ -29,7 +29,13 @@ def create_app(config_name='development'):
     jwt.init_app(app)
     bcrypt.init_app(app)
     mail.init_app(app)
-    CORS(app)
+    
+    # Configure CORS to allow all origins and methods
+    CORS(app, 
+         resources={r"/api/*": {"origins": "*"}},
+         allow_headers=["Content-Type", "Authorization"],
+         methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+         supports_credentials=True)
     
     # Register error handlers for JWT
     @jwt.expired_token_loader
@@ -61,12 +67,16 @@ def create_app(config_name='development'):
     
     # Register blueprints (routes)
     with app.app_context():
-        from app.routes import auth_routes, inventory_routes, cart_routes, order_routes
+        from app.routes import (auth_routes, inventory_routes, cart_routes, 
+                                order_routes, report_routes, promo_routes, loyalty_routes)
         
         app.register_blueprint(auth_routes.bp)
         app.register_blueprint(inventory_routes.bp)
         app.register_blueprint(cart_routes.bp)
         app.register_blueprint(order_routes.bp)
+        app.register_blueprint(report_routes.bp)
+        app.register_blueprint(promo_routes.bp)
+        app.register_blueprint(loyalty_routes.bp)
         
         # Create database tables
         db.create_all()
