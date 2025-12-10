@@ -3,8 +3,10 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff, Mail, Lock, CheckSquare, ArrowLeft } from 'lucide-react';
 import './Login.css';
 
-const HARDCODED_EMAIL = 'user@example.com';
-const HARDCODED_PASSWORD = 'password123';
+const USER_EMAIL = 'user@example.com';
+const USER_PASSWORD = 'password123';
+const ADMIN_EMAIL = 'admin@toyland.com';
+const ADMIN_PASSWORD = 'admin123';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -27,17 +29,30 @@ const Login = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (validate() && email === HARDCODED_EMAIL && password === HARDCODED_PASSWORD) {
+    if (validate()) {
       setIsLoading(true);
-      // Simulate API call (save rememberMe to localStorage if true)
-      if (rememberMe) localStorage.setItem('rememberMe', email);
-      localStorage.setItem('token', 'mock-user-token'); // Set mock token for auth
-      setTimeout(() => {
-        setIsLoading(false);
-        navigate('/dashboard');
-      }, 1000);
-    } else if (validate()) {
-      setErrors({ general: 'Invalid email or password. Use: user@example.com / password123' });
+      // Check for admin credentials
+      if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
+        // Admin login
+        if (rememberMe) localStorage.setItem('rememberMe', email);
+        localStorage.setItem('adminToken', 'mock-admin-token'); // Fixed: Use 'adminToken' to match Admin.jsx guard
+        localStorage.setItem('role', 'admin'); // Set role for dashboard checks
+        setTimeout(() => {
+          setIsLoading(false);
+          navigate('/admin');
+        }, 1000);
+      } else if (email === USER_EMAIL && password === USER_PASSWORD) {
+        // User login
+        if (rememberMe) localStorage.setItem('rememberMe', email);
+        localStorage.setItem('token', 'mock-user-token'); // User-specific token
+        localStorage.setItem('role', 'user'); // Set role
+        setTimeout(() => {
+          setIsLoading(false);
+          navigate('/dashboard');
+        }, 1000);
+      } else {
+        setErrors({ general: 'Invalid credentials. User: user@example.com / password123 | Admin: admin@toyland.com / admin123' });
+      }
     }
   };
 

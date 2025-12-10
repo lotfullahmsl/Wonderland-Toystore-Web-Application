@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Search, ShoppingCart, Clock, Package, Star, ArrowRight, User } from 'lucide-react';
+import { Search, ShoppingCart, Clock, Package, Star, ArrowRight, User, Star as LoyaltyStar, LogOut } from 'lucide-react';
 import './CustomerDashboard.css';
 
 // Mock user data (in real app, fetch from API/localStorage)
@@ -34,6 +34,7 @@ const categories = [
 
 const CustomerDashboard = () => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -59,6 +60,12 @@ const CustomerDashboard = () => {
     }
   };
 
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('rememberMe');
+    navigate('/login');
+  };
+
   return (
     <div className="dashboard">
       <div className="container">
@@ -77,9 +84,34 @@ const CustomerDashboard = () => {
                 <p>Here's what's new for you based on your recent views.</p>
               </div>
             </div>
-            <Link to="/profile" className="profile-link">
-              View Profile <ArrowRight size={16} />
-            </Link>
+            <div className="profile-dropdown-wrapper">
+              <button 
+                className="profile-trigger"
+                onClick={() => setShowProfileDropdown(!showProfileDropdown)}
+              >
+                <User size={24} />
+                <span>Account</span>
+              </button>
+              {showProfileDropdown && (
+                <motion.div 
+                  className="profile-dropdown"
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.15 }}
+                >
+                  <Link to="/profile" className="profile-link">
+                    View Profile <ArrowRight size={16} />
+                  </Link>
+                  <Link to="/loyalty" className="points-link">
+                    <LoyaltyStar size={16} /> My Points
+                  </Link>
+                  <button onClick={handleLogout} className="logout-link">
+                    <LogOut size={16} /> Logout
+                  </button>
+                </motion.div>
+              )}
+            </div>
           </div>
           <div className="recommendations-grid">
             {recommendations.map((item, index) => (
