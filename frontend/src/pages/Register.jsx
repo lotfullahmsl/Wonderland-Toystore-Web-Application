@@ -1,5 +1,15 @@
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+
 const Register = () => {
-    return <div className="p-8"><h1 className="text-3xl font-bold">Register Page</h1></div>;
+    const navigate = useNavigate();
+
+    useEffect(() => {
+        // Redirect to login page (which now includes register form)
+        navigate('/login');
+    }, [navigate]);
+
+    return null;
 };
 
 export default Register;

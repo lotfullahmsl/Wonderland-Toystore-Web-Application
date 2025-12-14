@@ -84,7 +84,7 @@ const Landing = () => {
               <div className="category-content">
                 <h3>Baby Care</h3>
                 <p>And Get 20% off now !</p>
-                <button className="category-btn">
+                <button className="category-btn" onClick={() => navigate('/products')}>
                   Shop now <ChevronRight size={16} />
                 </button>
               </div>
@@ -97,7 +97,7 @@ const Landing = () => {
               <div className="category-content">
                 <h3>Toys & Games</h3>
                 <p>And Get 20% off now !</p>
-                <button className="category-btn">
+                <button className="category-btn" onClick={() => navigate('/products')}>
                   Shop now <ChevronRight size={16} />
                 </button>
               </div>
@@ -110,7 +110,7 @@ const Landing = () => {
               <div className="category-content">
                 <h3>Art & Crafts</h3>
                 <p>And Get 20% off now !</p>
-                <button className="category-btn">
+                <button className="category-btn" onClick={() => navigate('/products')}>
                   Shop now <ChevronRight size={16} />
                 </button>
               </div>
@@ -123,7 +123,7 @@ const Landing = () => {
               <div className="category-content">
                 <h3>Ride Ons & Scooters</h3>
                 <p>And Get 20% off now !</p>
-                <button className="category-btn">
+                <button className="category-btn" onClick={() => navigate('/products')}>
                   Shop now <ChevronRight size={16} />
                 </button>
               </div>
@@ -136,7 +136,7 @@ const Landing = () => {
               <div className="category-content">
                 <h3>Furniture</h3>
                 <p>And Get 20% off now !</p>
-                <button className="category-btn">
+                <button className="category-btn" onClick={() => navigate('/products')}>
                   Shop now <ChevronRight size={16} />
                 </button>
               </div>
@@ -149,7 +149,7 @@ const Landing = () => {
               <div className="category-content">
                 <h3>Baby Gear</h3>
                 <p>And Get 20% off now !</p>
-                <button className="category-btn">
+                <button className="category-btn" onClick={() => navigate('/products')}>
                   Shop now <ChevronRight size={16} />
                 </button>
               </div>
@@ -381,8 +381,8 @@ const Landing = () => {
               <h3>Electronic Toys</h3>
               <p>Use code: <strong>TOY20</strong></p>
               <p className="offer-expiry">Expires Dec 31, 2025</p>
-              <button className="offer-btn">
-                Shop Now <ChevronRight size={16} />
+              <button className="offer-btn" onClick={() => navigate('/promotions')}>
+                View Deals <ChevronRight size={16} />
               </button>
             </div>
 
@@ -391,8 +391,8 @@ const Landing = () => {
               <h3>Orders Over $50</h3>
               <p>Use code: <strong>FREESHIP</strong></p>
               <p className="offer-expiry">Limited Time Only</p>
-              <button className="offer-btn">
-                Shop Now <ChevronRight size={16} />
+              <button className="offer-btn" onClick={() => navigate('/promotions')}>
+                View Deals <ChevronRight size={16} />
               </button>
             </div>
 
@@ -401,10 +401,43 @@ const Landing = () => {
               <h3>Board Games</h3>
               <p>Use code: <strong>GAME3</strong></p>
               <p className="offer-expiry">Expires Jan 15, 2026</p>
-              <button className="offer-btn">
-                Shop Now <ChevronRight size={16} />
+              <button className="offer-btn" onClick={() => navigate('/promotions')}>
+                View Deals <ChevronRight size={16} />
               </button>
             </div>
+          </div>
+
+          {/* View All Promotions Button */}
+          <div style={{ textAlign: 'center', marginTop: '40px' }}>
+            <button
+              onClick={() => navigate('/promotions')}
+              style={{
+                background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
+                color: 'white',
+                border: 'none',
+                padding: '18px 48px',
+                borderRadius: '50px',
+                fontSize: '18px',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+                boxShadow: '0 6px 0px #C53030',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '12px',
+                transition: 'all 0.3s ease'
+              }}
+              onMouseEnter={(e) => {
+                e.target.style.transform = 'translateY(-4px)';
+                e.target.style.boxShadow = '0 10px 0px #C53030';
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.transform = 'translateY(0)';
+                e.target.style.boxShadow = '0 6px 0px #C53030';
+              }}
+            >
+              🎁 View All Promotions
+              <ChevronRight size={22} />
+            </button>
           </div>
         </div>
       </section>
@@ -433,6 +466,109 @@ const Landing = () => {
               <button className="cta-btn secondary" onClick={() => navigate('/register')}>
                 Create Account
               </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials Section */}
+      <section className="testimonials-section">
+        <div className="container">
+          <div className="section-header">
+            <p className="section-subtitle">What Parents Say</p>
+            <h2 className="section-title">Happy Families, Happy Kids!</h2>
+          </div>
+
+          <div className="testimonials-grid">
+            <div className="testimonial-card">
+              <div className="testimonial-stars">
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+              </div>
+              <p className="testimonial-text">
+                "Wonderland has the best selection of educational toys! My kids love everything we've bought. The quality is amazing and delivery was super fast!"
+              </p>
+              <div className="testimonial-author">
+                <div className="author-avatar">👩</div>
+                <div className="author-info">
+                  <h4>Sarah Johnson</h4>
+                  <p>Mom of 2</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="testimonial-card">
+              <div className="testimonial-stars">
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+              </div>
+              <p className="testimonial-text">
+                "Safe, eco-friendly toys at great prices! The loyalty program is fantastic. My daughter's birthday party was a hit thanks to Wonderland!"
+              </p>
+              <div className="testimonial-author">
+                <div className="author-avatar">👨</div>
+                <div className="author-info">
+                  <h4>Michael Chen</h4>
+                  <p>Dad of 3</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="testimonial-card">
+              <div className="testimonial-stars">
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+                <Star size={20} fill="#FFD93D" color="#FFD93D" />
+              </div>
+              <p className="testimonial-text">
+                "Customer service is outstanding! They helped me find the perfect gift for my nephew. Will definitely shop here again!"
+              </p>
+              <div className="testimonial-author">
+                <div className="author-avatar">👩</div>
+                <div className="author-info">
+                  <h4>Emily Rodriguez</h4>
+                  <p>Aunt & Teacher</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="trust-badges">
+            <div className="trust-badge">
+              <div className="badge-icon">✓</div>
+              <div className="badge-text">
+                <h4>Safe & Certified</h4>
+                <p>All toys meet safety standards</p>
+              </div>
+            </div>
+            <div className="trust-badge">
+              <div className="badge-icon">🚚</div>
+              <div className="badge-text">
+                <h4>Free Shipping</h4>
+                <p>On orders over $50</p>
+              </div>
+            </div>
+            <div className="trust-badge">
+              <div className="badge-icon">↩️</div>
+              <div className="badge-text">
+                <h4>Easy Returns</h4>
+                <p>30-day return policy</p>
+              </div>
+            </div>
+            <div className="trust-badge">
+              <div className="badge-icon">💳</div>
+              <div className="badge-text">
+                <h4>Secure Payment</h4>
+                <p>100% protected checkout</p>
+              </div>
             </div>
           </div>
         </div>

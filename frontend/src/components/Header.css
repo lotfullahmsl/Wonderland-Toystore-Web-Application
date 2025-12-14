@@ -5,12 +5,15 @@
     position: sticky;
     top: 0;
     z-index: 100;
+    width: 100%;
+    overflow-x: hidden;
 }
 
 /* Top Navigation Bar */
 .header-top {
     border-bottom: 1px solid #E2E8F0;
     padding: 16px 0;
+    width: 100%;
 }
 
 .header-container {
@@ -19,7 +22,9 @@
     padding: 0 32px;
     display: flex;
     align-items: center;
-    gap: 40px;
+    gap: 24px;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 /* Logo */
@@ -43,8 +48,10 @@
 .nav-menu {
     display: flex;
     align-items: center;
-    gap: 32px;
+    gap: 20px;
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .nav-dropdown {
@@ -65,6 +72,97 @@
 }
 
 .nav-link:hover {
+    color: #E53E3E;
+}
+
+/* User Authentication Section */
+.user-section {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+
+.welcome-text {
+    color: #2D3748;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* User Menu Dropdown */
+.user-menu-wrapper {
+    position: relative;
+}
+
+.user-menu-btn {
+    position: relative;
+    z-index: 102;
+}
+
+.user-menu-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 101;
+    background: transparent;
+}
+
+.user-menu-dropdown {
+    position: fixed;
+    top: 70px;
+    right: 32px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    padding: 8px;
+    min-width: 160px;
+    z-index: 102;
+    animation: slideDown 0.2s ease;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 16px;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: #2D3748;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: left;
+}
+
+.menu-item:hover {
+    background: #F7FAFC;
+    color: #E53E3E;
+}
+
+.logout-item:hover {
+    background: #FEE;
     color: #E53E3E;
 }
 
@@ -98,12 +196,29 @@
 .header-bottom {
     background: #F7FAFC;
     padding: 12px 0;
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.header-bottom::-webkit-scrollbar {
+    height: 4px;
+}
+
+.header-bottom::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.header-bottom::-webkit-scrollbar-thumb {
+    background: #CBD5E0;
+    border-radius: 4px;
 }
 
 .category-menu {
     display: flex;
     align-items: center;
     gap: 32px;
+    min-width: max-content;
 }
 
 .category-dropdown {
@@ -128,14 +243,37 @@
 }
 
 /* Responsive Design */
-@media (max-width: 1024px) {
-    .nav-menu {
+@media (max-width: 1200px) {
+    .header-container {
         gap: 16px;
+    }
+
+    .nav-menu {
+        gap: 12px;
     }
 
     .nav-link {
         font-size: 13px;
         padding: 6px 0;
+    }
+
+    .welcome-text {
+        font-size: 12px;
+        max-width: 120px;
+    }
+}
+
+@media (max-width: 1024px) {
+    .nav-menu {
+        gap: 12px;
+    }
+
+    .nav-link {
+        font-size: 12px;
+    }
+
+    .welcome-text {
+        max-width: 100px;
     }
 }
 
@@ -152,6 +290,15 @@
         overflow-x: auto;
         gap: 16px;
     }
+
+    .welcome-text {
+        display: none;
+    }
+
+    .login-btn {
+        padding: 8px 16px;
+        font-size: 13px;
+    }
 }
 
 @media (max-width: 480px) {
@@ -166,5 +313,18 @@
 
     .header-actions {
         gap: 8px;
+    }
+
+    .user-section {
+        margin-right: 8px;
+    }
+
+    .login-btn {
+        margin-right: 8px;
+        padding: 6px 12px;
+    }
+
+    .user-menu-dropdown {
+        right: 16px;
     }
 }
