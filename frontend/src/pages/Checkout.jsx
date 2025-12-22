@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import api from '../services/api';
 
 const Checkout = () => {
     const navigate = useNavigate();
@@ -12,6 +13,7 @@ const Checkout = () => {
     const [loading, setLoading] = useState(false);
     const [orderPlaced, setOrderPlaced] = useState(false);
     const [orderNumber, setOrderNumber] = useState('');
+    const [orderSummary, setOrderSummary] = useState(null); // Store order details for confirmation screen
 
     // Form data
     const [shippingInfo, setShippingInfo] = useState({
@@ -52,38 +54,63 @@ const Checkout = () => {
     }, [isAuthenticated, cartItems, orderPlaced]);
 
     // Calculate totals
-    const { subtotal } = getCartTotals();
-    const deliveryCosts = {
-        standard: 0,
-        express: 10,
-        nextDay: 20
+    const { subtotal, tierDiscount: tierDiscountAmount, tierPercentage, tierName } = getCartTotals();
+
+    // Calculate delivery charge based on method and subtotal
+    const calculateDeliveryCharge = () => {
+        if (deliveryMethod === 'standard') {
+            // Standard: Free if subtotal >= $50, otherwise $5.99
+            return subtotal >= 50 ? 0 : 5.99;
+        } else if (deliveryMethod === 'express') {
+            return 10;
+        } else if (deliveryMethod === 'nextDay') {
+            return 20;
+        }
+        return 0;
     };
-    const deliveryCharge = deliveryCosts[deliveryMethod];
+
+    const deliveryCharge = calculateDeliveryCharge();
     const giftWrapCharge = giftWrap ? 5 : 0;
     const promoDiscount = appliedPromo
         ? appliedPromo.type === 'percentage'
             ? (subtotal * appliedPromo.discount) / 100
             : appliedPromo.discount
         : 0;
-    const tax = (subtotal - promoDiscount + deliveryCharge + giftWrapCharge) * 0.08;
-    const total = subtotal - promoDiscount + deliveryCharge + giftWrapCharge + tax;
+    const tierDiscountValue = tierDiscountAmount || 0;
+    const tax = (subtotal - promoDiscount - tierDiscountValue) * 0.08; // 8% tax on subtotal after discounts
+    const total = subtotal - promoDiscount - tierDiscountValue + deliveryCharge + giftWrapCharge + tax;
 
-    const applyPromoCode = () => {
+    const applyPromoCode = async () => {
         setPromoError('');
-        const validPromos = {
-            'SAVE10': { discount: 10, type: 'percentage' },
-            'SAVE20': { discount: 20, type: 'percentage' },
-            'FLAT5': { discount: 5, type: 'fixed' }
-        };
+        setLoading(true);
 
-        if (validPromos[promoCode.toUpperCase()]) {
-            setAppliedPromo({
-                code: promoCode.toUpperCase(),
-                ...validPromos[promoCode.toUpperCase()]
+        try {
+            // Call backend API to validate promo code
+            const response = await api.post('/promo-codes/validate', {
+                code: promoCode,
+                cart_items: cartItems.map(item => ({
+                    toy_id: item.toy_id,
+                    price: item.toy?.price || item.price || 0,
+                    quantity: item.quantity
+                }))
             });
-            setPromoCode('');
-        } else {
-            setPromoError('Invalid promo code');
+
+            if (response.data.success) {
+                const promoData = response.data.data;
+                setAppliedPromo({
+                    code: promoData.code,
+                    discount: promoData.discount_percentage,
+                    type: 'percentage',
+                    promo_id: promoData.promo_id,
+                    category_id: promoData.category_id
+                });
+                setPromoCode('');
+            }
+        } catch (error) {
+            console.error('Promo validation error:', error);
+            setPromoError(error.response?.data?.message || 'Invalid or expired promo code');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -145,40 +172,57 @@ const Checkout = () => {
 
         setLoading(true);
         try {
-            // Simulate API call
-            await new Promise(resolve => setTimeout(resolve, 2000));
+            // Prepare order data
+            const orderData = {
+                shipping_address: `${shippingInfo.fullName}, ${shippingInfo.address}, ${shippingInfo.city}, ${shippingInfo.state} ${shippingInfo.zipCode}, ${shippingInfo.country}`,
+                phone: shippingInfo.phone,
+                email: shippingInfo.email,
+                total_amount: total,
+                subtotal: subtotal,
+                promo_discount: promoDiscount,
+                loyalty_discount: tierDiscountValue,
+                promo_code_used: appliedPromo?.code || null,
+                delivery_method: deliveryMethod,
+                delivery_charge: deliveryCharge,
+                gift_wrap: giftWrap,
+                gift_wrap_charge: giftWrapCharge,
+                gift_message: giftMessage || null,
+                payment_method: paymentMethod,
+                tax: tax
+            };
 
-            // Generate order number
-            const orderNum = 'WL' + Date.now().toString().slice(-8);
-            setOrderNumber(orderNum);
+            // Call checkout API
+            const response = await api.post('/orders/checkout', orderData);
+
+            console.log('Checkout response:', response.data);
+
+            // Get order number from response
+            // Backend returns: { success: true, message: "...", data: { order_id, ... } }
+            const orderId = response.data.data?.order_id || response.data.order_id || 'WL' + Date.now().toString().slice(-8);
+            setOrderNumber(orderId);
+
+            // Save order summary for confirmation screen (before clearing cart)
+            setOrderSummary({
+                subtotal,
+                deliveryCharge,
+                deliveryMethod,
+                tax,
+                total,
+                promoDiscount,
+                appliedPromo,
+                tierDiscountValue,
+                tierPercentage,
+                tierName,
+                giftWrap,
+                giftWrapCharge
+            });
 
             // Clear cart and show success
-            clearCart();
+            await clearCart();
             setOrderPlaced(true);
-
-            // Uncomment to use real API
-            // const orderData = {
-            //     user_id: user.user_id,
-            //     items: cartItems.map(item => ({
-            //         toy_id: item.toy_id,
-            //         quantity: item.quantity,
-            //         price_at_purchase: item.price
-            //     })),
-            //     shipping_address: `${shippingInfo.address}, ${shippingInfo.city}, ${shippingInfo.state} ${shippingInfo.zipCode}`,
-            //     total_amount: total,
-            //     subtotal: subtotal,
-            //     promo_discount: promoDiscount,
-            //     promo_code_used: appliedPromo?.code || null,
-            //     delivery_method: deliveryMethod,
-            //     payment_method: paymentMethod,
-            //     gift_message: giftMessage || null,
-            //     gift_wrap: giftWrap
-            // };
-            // const response = await orderAPI.create(orderData);
-            // setOrderNumber(response.data.data.order_id);
         } catch (error) {
             console.error('Error placing order:', error);
-            alert('Failed to place order. Please try again.');
+            alert(error.response?.data?.message || 'Failed to place order. Please try again.');
         } finally {
             setLoading(false);
         }
@@ -268,32 +312,38 @@ const Checkout = () => {
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                     <span style={{ color: '#4A5568' }}>Subtotal</span>
-                                    <span style={{ fontWeight: '600' }}>${subtotal.toFixed(2)}</span>
+                                    <span style={{ fontWeight: '600' }}>${orderSummary?.subtotal?.toFixed(2) || '0.00'}</span>
                                 </div>
-                                {appliedPromo && (
+                                {orderSummary?.appliedPromo && (
                                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                        <span style={{ color: '#48BB78' }}>Discount ({appliedPromo.code})</span>
-                                        <span style={{ fontWeight: '600', color: '#48BB78' }}>-${promoDiscount.toFixed(2)}</span>
+                                        <span style={{ color: '#48BB78' }}>Discount ({orderSummary.appliedPromo.code})</span>
+                                        <span style={{ fontWeight: '600', color: '#48BB78' }}>-${orderSummary.promoDiscount?.toFixed(2) || '0.00'}</span>
+                                    </div>
+                                )}
+                                {orderSummary?.tierDiscountValue > 0 && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                        <span style={{ color: '#805AD5' }}>Loyalty Discount ({orderSummary.tierPercentage}% {orderSummary.tierName})</span>
+                                        <span style={{ fontWeight: '600', color: '#805AD5' }}>-${orderSummary.tierDiscountValue?.toFixed(2) || '0.00'}</span>
                                     </div>
                                 )}
                                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                     <span style={{ color: '#4A5568' }}>Delivery</span>
-                                    <span style={{ fontWeight: '600' }}>${deliveryCharge.toFixed(2)}</span>
+                                    <span style={{ fontWeight: '600' }}>${orderSummary?.deliveryCharge?.toFixed(2) || '0.00'}</span>
                                 </div>
-                                {giftWrap && (
+                                {orderSummary?.giftWrap && (
                                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                         <span style={{ color: '#4A5568' }}>Gift Wrapping</span>
-                                        <span style={{ fontWeight: '600' }}>${giftWrapCharge.toFixed(2)}</span>
+                                        <span style={{ fontWeight: '600' }}>${orderSummary.giftWrapCharge?.toFixed(2) || '0.00'}</span>
                                     </div>
                                 )}
                                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                     <span style={{ color: '#4A5568' }}>Tax</span>
-                                    <span style={{ fontWeight: '600' }}>${tax.toFixed(2)}</span>
+                                    <span style={{ fontWeight: '600' }}>${orderSummary?.tax?.toFixed(2) || '0.00'}</span>
                                 </div>
                                 <div style={{ height: '1px', background: '#E2E8F0', margin: '8px 0' }} />
                                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                     <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#2D3748' }}>Total</span>
-                                    <span style={{ fontSize: '24px', fontWeight: 'bold', color: '#E53E3E' }}>${total.toFixed(2)}</span>
+                                    <span style={{ fontSize: '24px', fontWeight: 'bold', color: '#E53E3E' }}>${orderSummary?.total?.toFixed(2) || '0.00'}</span>
                                 </div>
                             </div>
                         </div>
@@ -328,9 +378,9 @@ const Checkout = () => {
                                     Estimated Delivery
                                 </div>
                                 <div style={{ fontSize: '14px', color: '#4A5568' }}>
-                                    {deliveryMethod === 'standard' && '5-7 business days'}
-                                    {deliveryMethod === 'express' && '2-3 business days'}
-                                    {deliveryMethod === 'nextDay' && 'Next business day'}
+                                    {orderSummary?.deliveryMethod === 'standard' && '5-7 business days'}
+                                    {orderSummary?.deliveryMethod === 'express' && '2-3 business days'}
+                                    {orderSummary?.deliveryMethod === 'nextDay' && 'Next business day'}
                                 </div>
                             </div>
                         </div>
@@ -777,11 +827,14 @@ const Checkout = () => {
                                                     </div>
                                                     <div style={{ fontSize: '14px', color: '#718096' }}>
                                                         {method.time}
+                                                        {method.id === 'standard' && subtotal < 50 && ' • Free over $50'}
                                                     </div>
                                                 </div>
                                             </div>
                                             <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#E53E3E' }}>
-                                                {method.price === 0 ? 'FREE' : `$${method.price}`}
+                                                {method.id === 'standard'
+                                                    ? (subtotal >= 50 ? 'FREE' : '$5.99')
+                                                    : `$${method.price}`}
                                             </div>
                                         </div>
                                     ))}
@@ -1169,8 +1222,8 @@ const Checkout = () => {
                                 {cartItems.map((item) => (
                                     <div key={item.cart_id} style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
                                         <img
-                                            src={item.image_url}
-                                            alt={item.name}
+                                            src={item.toy?.image_url || item.image_url || 'https://via.placeholder.com/60'}
+                                            alt={item.toy?.name || item.name || 'Product'}
                                             style={{
                                                 width: '60px',
                                                 height: '60px',
@@ -1181,14 +1234,14 @@ const Checkout = () => {
                                         />
                                         <div style={{ flex: 1 }}>
                                             <div style={{ fontSize: '14px', fontWeight: '600', color: '#2D3748', marginBottom: '4px' }}>
-                                                {item.name}
+                                                {item.toy?.name || item.name || 'Product'}
                                             </div>
                                             <div style={{ fontSize: '12px', color: '#718096' }}>
                                                 Qty: {item.quantity}
                                             </div>
                                         </div>
                                         <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#E53E3E' }}>
-                                            ${(item.price * item.quantity).toFixed(2)}
+                                            ${((item.toy?.price || item.price || 0) * item.quantity).toFixed(2)}
                                         </div>
                                     </div>
                                 ))}
@@ -1290,6 +1343,13 @@ const Checkout = () => {
                                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
                                         <span style={{ color: '#48BB78' }}>Discount</span>
                                         <span style={{ fontWeight: '600', color: '#48BB78' }}>-${promoDiscount.toFixed(2)}</span>
+                                    </div>
+                                )}
+
+                                {tierDiscountValue > 0 && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
+                                        <span style={{ color: '#805AD5' }}>Loyalty Discount ({tierPercentage}% {tierName})</span>
+                                        <span style={{ fontWeight: '600', color: '#805AD5' }}>-${tierDiscountValue.toFixed(2)}</span>
                                     </div>
                                 )}
 

@@ -11,11 +11,12 @@ import {
     Title,
     Tooltip
 } from 'chart.js';
-import { BarChart3, Download, Lock, TrendingDown, TrendingUp } from 'lucide-react';
+import { AlertTriangle, BarChart3, DollarSign, Download, Lock, Package, ShoppingCart, TrendingDown, TrendingUp, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Doughnut, Line } from 'react-chartjs-2';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 
 // Register ChartJS components
 ChartJS.register(
@@ -38,58 +39,140 @@ const Reports = () => {
 
     const [dateRange, setDateRange] = useState('7days');
     const [reportType, setReportType] = useState('sales');
+    const [loading, setLoading] = useState(true);
 
-    // Mock analytics data
-    const salesData = {
-        totalRevenue: 45678.90,
-        totalOrders: 1834,
-        averageOrderValue: 24.91,
-        revenueGrowth: 12.5,
-        ordersGrowth: 8.3,
-        topSellingProducts: [
-            { name: 'LEGO Star Wars Set', sales: 156, revenue: 13984.44, category: 'Building Toys' },
-            { name: 'Barbie Dreamhouse', sales: 89, revenue: 13341.11, category: 'Dolls' },
-            { name: 'Hot Wheels Track Set', sales: 143, revenue: 7148.57, category: 'Vehicles' },
-            { name: 'Nerf Elite Blaster', sales: 128, revenue: 4478.72, category: 'Action Figures' },
-            { name: 'Teddy Bear Plush', sales: 201, revenue: 5022.99, category: 'Plush Toys' }
-        ],
-        categoryPerformance: [
-            { category: 'Building Toys', revenue: 15420.50, orders: 245, percentage: 33.8 },
-            { category: 'Dolls', revenue: 13890.30, orders: 198, percentage: 30.4 },
-            { category: 'Vehicles', revenue: 8234.20, orders: 167, percentage: 18.0 },
-            { category: 'Action Figures', revenue: 5123.40, orders: 134, percentage: 11.2 },
-            { category: 'Plush Toys', revenue: 3010.50, orders: 90, percentage: 6.6 }
-        ],
-        dailySales: [
-            { date: '2025-12-07', revenue: 3245.50, orders: 45 },
-            { date: '2025-12-08', revenue: 4123.80, orders: 52 },
-            { date: '2025-12-09', revenue: 3890.20, orders: 48 },
-            { date: '2025-12-10', revenue: 5234.60, orders: 67 },
-            { date: '2025-12-11', revenue: 4567.30, orders: 58 },
-            { date: '2025-12-12', revenue: 6789.40, orders: 82 },
-            { date: '2025-12-13', revenue: 7234.90, orders: 95 }
-        ],
-        lowStockAlerts: [
-            { toy_name: 'Barbie Dreamhouse', stock: 3, category: 'Dolls', reorder_level: 10 },
-            { toy_name: 'Nerf Elite Blaster', stock: 4, category: 'Action Figures', reorder_level: 15 },
-            { toy_name: 'LEGO Star Wars Set', stock: 5, category: 'Building Toys', reorder_level: 20 },
-            { toy_name: 'Hot Wheels Track Set', stock: 7, category: 'Vehicles', reorder_level: 15 }
-        ]
-    };
+    // Dynamic data from backend
+    const [salesData, setSalesData] = useState({
+        totalRevenue: 0,
+        totalOrders: 0,
+        averageOrderValue: 0,
+        revenueGrowth: 0,
+        ordersGrowth: 0,
+        topSellingProducts: [],
+        categoryPerformance: [],
+        dailySales: [],
+        lowStockAlerts: []
+    });
 
-    const inventoryData = {
-        totalProducts: 245,
-        lowStockItems: 12,
-        outOfStockItems: 3,
-        totalValue: 125430.50,
-        categoryDistribution: [
-            { category: 'Building Toys', count: 58, percentage: 23.7 },
-            { category: 'Dolls', count: 45, percentage: 18.4 },
-            { category: 'Vehicles', count: 42, percentage: 17.1 },
-            { category: 'Action Figures', count: 38, percentage: 15.5 },
-            { category: 'Plush Toys', count: 35, percentage: 14.3 },
-            { category: 'Board Games', count: 27, percentage: 11.0 }
-        ]
+    const [inventoryData, setInventoryData] = useState({
+        totalProducts: 0,
+        lowStockItems: 0,
+        outOfStockItems: 0,
+        totalValue: 0,
+        categoryDistribution: []
+    });
+
+    // Fetch reports data
+    useEffect(() => {
+        if (isAuthenticated && user?.role === 'admin') {
+            fetchReportsData();
+        }
+    }, [isAuthenticated, user, dateRange]);
+
+    const fetchReportsData = async () => {
+        setLoading(true);
+        try {
+            // Calculate date range
+            const endDate = new Date();
+            const startDate = new Date();
+            const days = dateRange === '7days' ? 7 : dateRange === '30days' ? 30 : 90;
+            startDate.setDate(startDate.getDate() - days);
+
+            // Fetch all data in parallel
+            const [dashboardRes, topProductsRes, categoryRes, trendRes, lowStockRes, inventoryCatRes] = await Promise.all([
+                api.get('/analytics/dashboard'),
+                api.get('/analytics/top-products?limit=10'),
+                api.get('/analytics/sales-by-category'),
+                api.get(`/analytics/sales-trend?days=${days}`),
+                api.get('/analytics/low-stock'),
+                api.get('/analytics/inventory-by-category')
+            ]);
+
+            // Update sales data
+            if (dashboardRes.data.success) {
+                const data = dashboardRes.data.data;
+                setSalesData(prev => ({
+                    ...prev,
+                    totalRevenue: data.total_revenue,
+                    totalOrders: data.total_orders,
+                    averageOrderValue: data.total_orders > 0 ? data.total_revenue / data.total_orders : 0,
+                    revenueGrowth: 0, // Can calculate if we have historical data
+                    ordersGrowth: 0
+                }));
+            }
+
+            // Update top products
+            if (topProductsRes.data.success) {
+                setSalesData(prev => ({
+                    ...prev,
+                    topSellingProducts: topProductsRes.data.data.map(p => ({
+                        name: p.toy_name,
+                        sales: p.total_sold,
+                        revenue: p.total_revenue,
+                        category: p.category_name || 'Uncategorized'
+                    }))
+                }));
+            }
+
+            // Update category performance
+            if (categoryRes.data.success) {
+                const categories = categoryRes.data.data;
+                const totalRevenue = categories.reduce((sum, cat) => sum + cat.total_sales, 0);
+                setSalesData(prev => ({
+                    ...prev,
+                    categoryPerformance: categories.map(cat => ({
+                        category: cat.category_name,
+                        revenue: cat.total_sales,
+                        orders: cat.quantity_sold,
+                        percentage: totalRevenue > 0 ? (cat.total_sales / totalRevenue * 100) : 0
+                    }))
+                }));
+            }
+
+            // Update daily sales trend
+            if (trendRes.data.success) {
+                setSalesData(prev => ({
+                    ...prev,
+                    dailySales: trendRes.data.data
+                }));
+            }
+
+            // Update low stock alerts
+            if (lowStockRes.data.success) {
+                setSalesData(prev => ({
+                    ...prev,
+                    lowStockAlerts: lowStockRes.data.data.map(item => ({
+                        toy_name: item.name,
+                        stock: item.stock,
+                        category: item.category_name || 'Uncategorized',
+                        reorder_level: 10
+                    }))
+                }));
+            }
+
+            // Update inventory data
+            if (dashboardRes.data.success && inventoryCatRes.data.success) {
+                const data = dashboardRes.data.data;
+                const categories = inventoryCatRes.data.data;
+                const totalProducts = categories.reduce((sum, cat) => sum + cat.product_count, 0);
+
+                setInventoryData({
+                    totalProducts: data.total_products,
+                    lowStockItems: data.low_stock,
+                    outOfStockItems: data.out_of_stock,
+                    totalValue: data.inventory_value,
+                    categoryDistribution: categories.map(cat => ({
+                        category: cat.category_name,
+                        count: cat.product_count,
+                        percentage: totalProducts > 0 ? (cat.product_count / totalProducts * 100) : 0
+                    }))
+                });
+            }
+        } catch (error) {
+            console.error('Error fetching reports data:', error);
+        } finally {
+            setLoading(false);
+        }
     };
 
 
@@ -102,10 +185,148 @@ const Reports = () => {
         }
     }, [isAuthenticated, authLoading, navigate, location]);
 
-    // Export report function
-    const handleExportReport = (format) => {
-        alert(`Exporting ${reportType} report as ${format.toUpperCase()}...`);
-        // Backend integration: Generate and download report
+    // Export report functions
+    const handleExportReport = async (format) => {
+        try {
+            if (format === 'pdf') {
+                await handleExportPDF();
+            } else if (format === 'csv') {
+                await handleExportCSV();
+            }
+        } catch (error) {
+            console.error(`Error exporting ${format}:`, error);
+            alert(`Failed to export ${format.toUpperCase()}. Please try again.`);
+        }
+    };
+
+    const handleExportPDF = async () => {
+        try {
+            // Get sales report data
+            const response = await api.get('/analytics/sales-report', {
+                params: {
+                    days: dateRange === '7days' ? 7 : dateRange === '30days' ? 30 : 90
+                }
+            });
+
+            if (response.data.success) {
+                const reportData = response.data.data;
+
+                // Create PDF content
+                let pdfContent = `
+WONDERLAND TOYSTORE
+${reportType.toUpperCase()} REPORT
+Generated: ${new Date().toLocaleString()}
+Period: ${reportData.period.start_date} to ${reportData.period.end_date}
+
+========================================
+SUMMARY
+========================================
+Total Orders: ${reportData.summary.total_orders}
+Total Revenue: $${reportData.summary.total_revenue.toFixed(2)}
+Average Order Value: $${reportData.summary.average_order_value.toFixed(2)}
+
+========================================
+TOP SELLING PRODUCTS
+========================================
+`;
+                reportData.top_products.forEach((product, index) => {
+                    pdfContent += `${index + 1}. ${product.name}\n`;
+                    pdfContent += `   Sales: ${product.quantity_sold} units | Revenue: $${product.revenue.toFixed(2)}\n\n`;
+                });
+
+                pdfContent += `
+========================================
+CATEGORY BREAKDOWN
+========================================
+`;
+                reportData.category_breakdown.forEach(cat => {
+                    pdfContent += `${cat.category}: $${cat.revenue.toFixed(2)} (${cat.quantity_sold} units)\n`;
+                });
+
+                // Create blob and download
+                const blob = new Blob([pdfContent], { type: 'text/plain' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `wonderland-${reportType}-report-${new Date().toISOString().split('T')[0]}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                alert('Report exported successfully!');
+            }
+        } catch (error) {
+            console.error('Error exporting PDF:', error);
+            throw error;
+        }
+    };
+
+    const handleExportCSV = async () => {
+        try {
+            if (reportType === 'sales') {
+                // Export sales data as CSV
+                let csvContent = 'Product Name,Category,Units Sold,Revenue\n';
+
+                salesData.topSellingProducts.forEach(product => {
+                    csvContent += `"${product.name}","${product.category}",${product.sales},${product.revenue.toFixed(2)}\n`;
+                });
+
+                csvContent += '\n\nCategory Performance\n';
+                csvContent += 'Category,Revenue,Orders,Percentage\n';
+                salesData.categoryPerformance.forEach(cat => {
+                    csvContent += `"${cat.category}",${cat.revenue.toFixed(2)},${cat.orders},${cat.percentage.toFixed(2)}%\n`;
+                });
+
+                csvContent += '\n\nDaily Sales Trend\n';
+                csvContent += 'Date,Revenue,Orders\n';
+                salesData.dailySales.forEach(day => {
+                    csvContent += `${day.date},${day.revenue.toFixed(2)},${day.order_count}\n`;
+                });
+
+                // Create blob and download
+                const blob = new Blob([csvContent], { type: 'text/csv' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `wonderland-sales-report-${new Date().toISOString().split('T')[0]}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                alert('CSV exported successfully!');
+            } else {
+                // Export inventory data as CSV
+                let csvContent = 'Category,Product Count,Total Stock,Total Value\n';
+
+                inventoryData.categoryDistribution.forEach(cat => {
+                    csvContent += `"${cat.category}",${cat.count},${cat.stock || 0},${cat.value || 0}\n`;
+                });
+
+                csvContent += '\n\nLow Stock Alerts\n';
+                csvContent += 'Product Name,Current Stock,Category,Reorder Level\n';
+                salesData.lowStockAlerts.forEach(item => {
+                    csvContent += `"${item.toy_name}",${item.stock},"${item.category}",${item.reorder_level}\n`;
+                });
+
+                // Create blob and download
+                const blob = new Blob([csvContent], { type: 'text/csv' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `wonderland-inventory-report-${new Date().toISOString().split('T')[0]}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                alert('CSV exported successfully!');
+            }
+        } catch (error) {
+            console.error('Error exporting CSV:', error);
+            throw error;
+        }
     };
 
     // Get color for category
@@ -266,35 +487,104 @@ const Reports = () => {
                     <>
                         {/* Key Metrics */}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px', marginBottom: '30px' }}>
-                            <div style={{ background: 'linear-gradient(135deg, #38A169, #68D391)', padding: '30px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(56, 161, 105, 0.3)' }}>
-                                <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '10px' }}>Total Revenue</div>
-                                <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '10px' }}>
-                                    ${salesData.totalRevenue.toLocaleString()}
+                            {/* Total Revenue */}
+                            <div style={{
+                                background: 'linear-gradient(135deg, #38A169, #48BB78)',
+                                padding: '30px',
+                                borderRadius: '20px',
+                                color: 'white',
+                                boxShadow: '0 10px 30px rgba(56, 161, 105, 0.3)',
+                                cursor: 'pointer',
+                                transition: 'all 0.3s ease',
+                                position: 'relative',
+                                overflow: 'hidden'
+                            }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(-5px)';
+                                    e.currentTarget.style.boxShadow = '0 15px 40px rgba(56, 161, 105, 0.4)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(0)';
+                                    e.currentTarget.style.boxShadow = '0 10px 30px rgba(56, 161, 105, 0.3)';
+                                }}>
+                                <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                                    <div>
+                                        <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Total Revenue</p>
+                                        <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>${salesData.totalRevenue.toLocaleString()}</h2>
+                                    </div>
+                                    <DollarSign size={36} style={{ opacity: 0.8 }} />
                                 </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
                                     <TrendingUp size={16} />
-                                    +{salesData.revenueGrowth}% from last period
+                                    <span>+{salesData.revenueGrowth}% from last period</span>
                                 </div>
                             </div>
 
-                            <div style={{ background: 'linear-gradient(135deg, #3182CE, #63B3ED)', padding: '30px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(49, 130, 206, 0.3)' }}>
-                                <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '10px' }}>Total Orders</div>
-                                <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '10px' }}>
-                                    {salesData.totalOrders.toLocaleString()}
+                            {/* Total Orders */}
+                            <div style={{
+                                background: 'linear-gradient(135deg, #3182CE, #4299E1)',
+                                padding: '30px',
+                                borderRadius: '20px',
+                                color: 'white',
+                                boxShadow: '0 10px 30px rgba(49, 130, 206, 0.3)',
+                                cursor: 'pointer',
+                                transition: 'all 0.3s ease',
+                                position: 'relative',
+                                overflow: 'hidden'
+                            }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(-5px)';
+                                    e.currentTarget.style.boxShadow = '0 15px 40px rgba(49, 130, 206, 0.4)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(0)';
+                                    e.currentTarget.style.boxShadow = '0 10px 30px rgba(49, 130, 206, 0.3)';
+                                }}>
+                                <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                                    <div>
+                                        <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Total Orders</p>
+                                        <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{salesData.totalOrders.toLocaleString()}</h2>
+                                    </div>
+                                    <ShoppingCart size={36} style={{ opacity: 0.8 }} />
                                 </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
                                     <TrendingUp size={16} />
-                                    +{salesData.ordersGrowth}% from last period
+                                    <span>+{salesData.ordersGrowth}% from last period</span>
                                 </div>
                             </div>
 
-                            <div style={{ background: 'linear-gradient(135deg, #805AD5, #B794F6)', padding: '30px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(128, 90, 213, 0.3)' }}>
-                                <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '10px' }}>Avg Order Value</div>
-                                <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '10px' }}>
-                                    ${salesData.averageOrderValue.toFixed(2)}
+                            {/* Avg Order Value */}
+                            <div style={{
+                                background: 'linear-gradient(135deg, #805AD5, #9F7AEA)',
+                                padding: '30px',
+                                borderRadius: '20px',
+                                color: 'white',
+                                boxShadow: '0 10px 30px rgba(128, 90, 213, 0.3)',
+                                cursor: 'pointer',
+                                transition: 'all 0.3s ease',
+                                position: 'relative',
+                                overflow: 'hidden'
+                            }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(-5px)';
+                                    e.currentTarget.style.boxShadow = '0 15px 40px rgba(128, 90, 213, 0.4)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(0)';
+                                    e.currentTarget.style.boxShadow = '0 10px 30px rgba(128, 90, 213, 0.3)';
+                                }}>
+                                <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                                    <div>
+                                        <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Avg Order Value</p>
+                                        <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>${salesData.averageOrderValue.toFixed(2)}</h2>
+                                    </div>
+                                    <BarChart3 size={36} style={{ opacity: 0.8 }} />
                                 </div>
-                                <div style={{ fontSize: '14px', opacity: 0.9 }}>
-                                    Per transaction
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                                    <span>Per transaction</span>
                                 </div>
                             </div>
                         </div>
@@ -328,7 +618,7 @@ const Reports = () => {
                                             },
                                             {
                                                 label: 'Orders',
-                                                data: salesData.dailySales.map(day => day.orders * 50), // Scale for visibility
+                                                data: salesData.dailySales.map(day => day.order_count * 50), // Scale for visibility
                                                 borderColor: '#3182CE',
                                                 backgroundColor: 'rgba(49, 130, 206, 0.1)',
                                                 fill: true,
@@ -541,44 +831,136 @@ const Reports = () => {
                     <>
                         {/* Inventory Metrics */}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px', marginBottom: '30px' }}>
-                            <div style={{ background: 'linear-gradient(135deg, #3182CE, #63B3ED)', padding: '30px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(49, 130, 206, 0.3)' }}>
-                                <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '10px' }}>Total Products</div>
-                                <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '10px' }}>
-                                    {inventoryData.totalProducts}
+                            {/* Total Products */}
+                            <div style={{
+                                background: 'linear-gradient(135deg, #3182CE, #4299E1)',
+                                padding: '30px',
+                                borderRadius: '20px',
+                                color: 'white',
+                                boxShadow: '0 10px 30px rgba(49, 130, 206, 0.3)',
+                                cursor: 'pointer',
+                                transition: 'all 0.3s ease',
+                                position: 'relative',
+                                overflow: 'hidden'
+                            }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(-5px)';
+                                    e.currentTarget.style.boxShadow = '0 15px 40px rgba(49, 130, 206, 0.4)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(0)';
+                                    e.currentTarget.style.boxShadow = '0 10px 30px rgba(49, 130, 206, 0.3)';
+                                }}>
+                                <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                                    <div>
+                                        <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Total Products</p>
+                                        <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{inventoryData.totalProducts}</h2>
+                                    </div>
+                                    <Package size={36} style={{ opacity: 0.8 }} />
                                 </div>
-                                <div style={{ fontSize: '14px', opacity: 0.9 }}>
-                                    Across all categories
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                                    <span>Across all categories</span>
                                 </div>
                             </div>
 
-                            <div style={{ background: 'linear-gradient(135deg, #DD6B20, #F6AD55)', padding: '30px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(221, 107, 32, 0.3)' }}>
-                                <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '10px' }}>Low Stock Items</div>
-                                <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '10px' }}>
-                                    {inventoryData.lowStockItems}
+                            {/* Low Stock Items */}
+                            <div style={{
+                                background: 'linear-gradient(135deg, #DD6B20, #F6AD55)',
+                                padding: '30px',
+                                borderRadius: '20px',
+                                color: 'white',
+                                boxShadow: '0 10px 30px rgba(221, 107, 32, 0.3)',
+                                cursor: 'pointer',
+                                transition: 'all 0.3s ease',
+                                position: 'relative',
+                                overflow: 'hidden'
+                            }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(-5px)';
+                                    e.currentTarget.style.boxShadow = '0 15px 40px rgba(221, 107, 32, 0.4)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(0)';
+                                    e.currentTarget.style.boxShadow = '0 10px 30px rgba(221, 107, 32, 0.3)';
+                                }}>
+                                <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                                    <div>
+                                        <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Low Stock Items</p>
+                                        <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{inventoryData.lowStockItems}</h2>
+                                    </div>
+                                    <AlertTriangle size={36} style={{ opacity: 0.8 }} />
                                 </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
                                     <TrendingDown size={16} />
-                                    Needs attention
+                                    <span>Needs attention</span>
                                 </div>
                             </div>
 
-                            <div style={{ background: 'linear-gradient(135deg, #E53E3E, #FF6B47)', padding: '30px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(229, 62, 62, 0.3)' }}>
-                                <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '10px' }}>Out of Stock</div>
-                                <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '10px' }}>
-                                    {inventoryData.outOfStockItems}
+                            {/* Out of Stock */}
+                            <div style={{
+                                background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
+                                padding: '30px',
+                                borderRadius: '20px',
+                                color: 'white',
+                                boxShadow: '0 10px 30px rgba(229, 62, 62, 0.3)',
+                                cursor: 'pointer',
+                                transition: 'all 0.3s ease',
+                                position: 'relative',
+                                overflow: 'hidden'
+                            }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(-5px)';
+                                    e.currentTarget.style.boxShadow = '0 15px 40px rgba(229, 62, 62, 0.4)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(0)';
+                                    e.currentTarget.style.boxShadow = '0 10px 30px rgba(229, 62, 62, 0.3)';
+                                }}>
+                                <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                                    <div>
+                                        <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Out of Stock</p>
+                                        <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{inventoryData.outOfStockItems}</h2>
+                                    </div>
+                                    <XCircle size={36} style={{ opacity: 0.8 }} />
                                 </div>
-                                <div style={{ fontSize: '14px', opacity: 0.9 }}>
-                                    Urgent reorder
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                                    <span>Urgent reorder</span>
                                 </div>
                             </div>
 
-                            <div style={{ background: 'linear-gradient(135deg, #38A169, #68D391)', padding: '30px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(56, 161, 105, 0.3)' }}>
-                                <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '10px' }}>Total Inventory Value</div>
-                                <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '10px' }}>
-                                    ${inventoryData.totalValue.toLocaleString()}
+                            {/* Total Inventory Value */}
+                            <div style={{
+                                background: 'linear-gradient(135deg, #38A169, #48BB78)',
+                                padding: '30px',
+                                borderRadius: '20px',
+                                color: 'white',
+                                boxShadow: '0 10px 30px rgba(56, 161, 105, 0.3)',
+                                cursor: 'pointer',
+                                transition: 'all 0.3s ease',
+                                position: 'relative',
+                                overflow: 'hidden'
+                            }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(-5px)';
+                                    e.currentTarget.style.boxShadow = '0 15px 40px rgba(56, 161, 105, 0.4)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(0)';
+                                    e.currentTarget.style.boxShadow = '0 10px 30px rgba(56, 161, 105, 0.3)';
+                                }}>
+                                <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                                    <div>
+                                        <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Total Inventory Value</p>
+                                        <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>${inventoryData.totalValue.toLocaleString()}</h2>
+                                    </div>
+                                    <DollarSign size={36} style={{ opacity: 0.8 }} />
                                 </div>
-                                <div style={{ fontSize: '14px', opacity: 0.9 }}>
-                                    Current stock value
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                                    <span>Current stock value</span>
                                 </div>
                             </div>
                         </div>

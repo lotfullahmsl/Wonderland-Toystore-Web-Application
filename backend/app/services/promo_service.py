@@ -10,7 +10,7 @@ class PromoService:
     """Service class for promo code operations"""
     
     @staticmethod
-    def create_promo_code(code, discount_percentage, expiry_date, max_uses=100, category_id=None):
+    def create_promo_code(code, discount_percentage, expiry_date, max_uses=100, category_id=None, description=None):
         """
         Create new promo code
         FR-2.5: Admin Create Promo Codes
@@ -38,6 +38,7 @@ class PromoService:
         promo_code = PromoCode(
             code=code.upper(),
             discount_percentage=discount_percentage,
+            description=description,
             category_id=category_id,
             expiry_date=expiry,
             max_uses=max_uses

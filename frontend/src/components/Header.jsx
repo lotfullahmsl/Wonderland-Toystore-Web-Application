@@ -51,7 +51,9 @@ const Header = () => {
                             <a href="/admin/inventory" className="nav-link">📦 Inventory</a>
                             <a href="/admin/orders" className="nav-link">🛒 Orders</a>
                             <a href="/admin/reports" className="nav-link">📈 Reports</a>
+                            <a href="/admin/analytics" className="nav-link" style={{ color: '#3182CE', fontWeight: '600' }}>📊 Analytics</a>
                             <a href="/admin/suppliers" className="nav-link">🏭 Suppliers</a>
+                            <a href="/promotions" className="nav-link" style={{ color: '#FF6B47', fontWeight: '600' }}>🎁 Promotions</a>
                             <a href="/admin/ai-insights" className="nav-link" style={{ color: '#805AD5', fontWeight: '600' }}>🤖 AI Insights</a>
                         </nav>
                     ) : (
@@ -59,7 +61,7 @@ const Header = () => {
                         <nav className="nav-menu">
                             <a href="/" className="nav-link">Trending now</a>
                             <a href="/products" className="nav-link">New arrivals</a>
-                            <a href="/promotions" className="nav-link" style={{ color: '#E53E3E', fontWeight: '600' }}>🎁 Deals</a>
+                            <a href="/deals" className="nav-link" style={{ color: '#E53E3E', fontWeight: '600' }}>🎁 Deals</a>
                             <a href="/loyalty" className="nav-link" style={{ color: '#FFD700', fontWeight: '600' }}>⭐ Rewards</a>
                             <div className="nav-dropdown">
                                 <a href="/products" className="nav-link">

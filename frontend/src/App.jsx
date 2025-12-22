@@ -4,10 +4,12 @@ import Header from './components/Header';
 import About from './pages/About';
 import AdminDashboard from './pages/AdminDashboard';
 import AIInsights from './pages/AIInsights';
+import Analytics from './pages/Analytics';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import Contact from './pages/Contact';
 import Dashboard from './pages/Dashboard';
+import Deals from './pages/Deals';
 import ForgotPassword from './pages/ForgotPassword';
 import Inventory from './pages/Inventory';
 import Landing from './pages/Landing';
@@ -48,12 +50,14 @@ function AppContent() {
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/profile" element={<Profile />} />
                     <Route path="/orders" element={<OrderHistory />} />
+                    <Route path="/deals" element={<Deals />} />
                     <Route path="/promotions" element={<Promotions />} />
                     <Route path="/loyalty" element={<Loyalty />} />
                     <Route path="/admin" element={<AdminDashboard />} />
                     <Route path="/admin/inventory" element={<Inventory />} />
                     <Route path="/admin/orders" element={<Orders />} />
                     <Route path="/admin/reports" element={<Reports />} />
+                    <Route path="/admin/analytics" element={<Analytics />} />
                     <Route path="/admin/ai-insights" element={<AIInsights />} />
                     <Route path="/admin/suppliers" element={<Suppliers />} />
                 </Routes>

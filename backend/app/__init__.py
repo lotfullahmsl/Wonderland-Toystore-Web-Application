@@ -67,16 +67,23 @@ def create_app(config_name='development'):
     
     # Register blueprints (routes)
     with app.app_context():
-        from app.routes import (auth_routes, inventory_routes, cart_routes, 
-                                order_routes, report_routes, promo_routes, loyalty_routes)
+        from app.routes import (auth_routes, product_routes, inventory_routes, cart_routes, 
+                                order_routes, report_routes, promo_routes, loyalty_routes,
+                                supplier_routes, purchase_order_routes, analytics_routes, ai_routes, review_routes)
         
         app.register_blueprint(auth_routes.bp)
-        app.register_blueprint(inventory_routes.bp)
+        app.register_blueprint(product_routes.bp)  # Customer-facing products
+        app.register_blueprint(inventory_routes.bp)  # Admin-only inventory
         app.register_blueprint(cart_routes.bp)
         app.register_blueprint(order_routes.bp)
         app.register_blueprint(report_routes.bp)
         app.register_blueprint(promo_routes.bp)
         app.register_blueprint(loyalty_routes.bp)
+        app.register_blueprint(supplier_routes.supplier_bp)
+        app.register_blueprint(purchase_order_routes.purchase_order_bp)
+        app.register_blueprint(analytics_routes.analytics_bp)
+        app.register_blueprint(ai_routes.ai_bp)
+        app.register_blueprint(review_routes.bp)
         
         # Create database tables
         db.create_all()

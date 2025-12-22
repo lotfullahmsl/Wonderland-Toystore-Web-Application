@@ -6,16 +6,19 @@ from app.models.order import Order, OrderItem
 from app.models.cart import Cart
 from app.models.toy import Toy
 from app.models.user import User
+from app.models.promo_code import PromoCode
+from app.services.loyalty_service import LoyaltyService
 from datetime import datetime
 
 class OrderService:
     """Service class for order operations"""
     
     @staticmethod
-    def process_checkout(user_id, shipping_address):
+    def process_checkout(user_id, shipping_address, total_amount=None, promo_code_used=None, subtotal=None, promo_discount=None, loyalty_discount=None):
         """
         Process checkout and create order
         FR2.4: Customer shall checkout and receive confirmation
+        FR-2.7: Track code redemptions
         """
         # Get user's cart
         cart_items = Cart.query.filter_by(user_id=user_id).all()
@@ -28,13 +31,22 @@ class OrderService:
             if not item.toy.is_in_stock(item.quantity):
                 return None, f"Insufficient stock for {item.toy.name}. Only {item.toy.stock} units available"
         
-        # Calculate total amount
-        total_amount = sum(item.toy.price * item.quantity for item in cart_items)
+        # Calculate subtotal from cart if not provided
+        if subtotal is None:
+            subtotal = sum(item.toy.price * item.quantity for item in cart_items)
         
-        # Create order
+        # Use provided total_amount (includes delivery, tax, etc.) or fallback to subtotal
+        if total_amount is None:
+            total_amount = subtotal
+        
+        # Create order with all fields
         order = Order(
             user_id=user_id,
             total_amount=total_amount,
+            subtotal=subtotal,
+            promo_discount=promo_discount or 0,
+            loyalty_discount=loyalty_discount or 0,
+            promo_code_used=promo_code_used,
             status='pending',
             shipping_address=shipping_address
         )
@@ -55,6 +67,17 @@ class OrderService:
                 
                 # Decrement stock
                 item.toy.stock -= item.quantity
+            
+            # Increment promo code usage if used
+            if promo_code_used:
+                promo_code = PromoCode.query.filter_by(code=promo_code_used.upper()).first()
+                if promo_code:
+                    promo_code.current_uses += 1
+            
+            # Earn loyalty points (1 point per $10 spent on subtotal)
+            loyalty_account, loyalty_message, tier_upgraded = LoyaltyService.earn_points(user_id, subtotal)
+            if loyalty_account:
+                order.loyalty_points_earned = int(subtotal / 10)
             
             # Clear cart
             Cart.query.filter_by(user_id=user_id).delete()

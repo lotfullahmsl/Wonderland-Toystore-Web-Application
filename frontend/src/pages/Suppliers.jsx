@@ -1,107 +1,18 @@
-import { Building2, Edit2, Lock, Mail, Phone, Plus, Search, Trash2, Truck, X } from 'lucide-react';
+import { Building2, Edit2, Lock, Mail, Package, Phone, Plus, Search, Trash2, Truck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 
 const Suppliers = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { user, isAuthenticated, authLoading } = useAuth();
 
-    // Mock suppliers data
-    const [suppliers, setSuppliers] = useState([
-        {
-            supplier_id: 1,
-            name: 'ToyWorld Distributors',
-            contact_person: 'John Smith',
-            email: 'john@toyworld.com',
-            phone: '+1 (555) 123-4567',
-            address: '123 Toy Street, New York, NY 10001',
-            created_at: '2024-01-15',
-            total_orders: 45,
-            total_spent: 125430.50,
-            status: 'active'
-        },
-        {
-            supplier_id: 2,
-            name: 'Global Toys Inc',
-            contact_person: 'Sarah Johnson',
-            email: 'sarah@globaltoys.com',
-            phone: '+1 (555) 234-5678',
-            address: '456 Play Avenue, Los Angeles, CA 90001',
-            created_at: '2024-02-20',
-            total_orders: 32,
-            total_spent: 89250.75,
-            status: 'active'
-        },
-        {
-            supplier_id: 3,
-            name: 'Kids Fun Supplies',
-            contact_person: 'Mike Wilson',
-            email: 'mike@kidsfun.com',
-            phone: '+1 (555) 345-6789',
-            address: '789 Game Road, Chicago, IL 60601',
-            created_at: '2024-03-10',
-            total_orders: 28,
-            total_spent: 67890.25,
-            status: 'active'
-        },
-        {
-            supplier_id: 4,
-            name: 'Premium Toy Warehouse',
-            contact_person: 'Emily Brown',
-            email: 'emily@premiumtoys.com',
-            phone: '+1 (555) 456-7890',
-            address: '321 Fun Lane, Houston, TX 77001',
-            created_at: '2024-04-05',
-            total_orders: 15,
-            total_spent: 45670.00,
-            status: 'inactive'
-        }
-    ]);
-
-    // Mock purchase orders data
-    const [purchaseOrders, setPurchaseOrders] = useState([
-        {
-            po_id: 1,
-            supplier_id: 1,
-            supplier_name: 'ToyWorld Distributors',
-            toy_name: 'LEGO Star Wars Set',
-            quantity_ordered: 50,
-            unit_cost: 45.00,
-            total_cost: 2250.00,
-            status: 'delivered',
-            order_date: '2025-12-01',
-            expected_delivery_date: '2025-12-10',
-            notes: 'Urgent restock'
-        },
-        {
-            po_id: 2,
-            supplier_id: 2,
-            supplier_name: 'Global Toys Inc',
-            toy_name: 'Barbie Dreamhouse',
-            quantity_ordered: 30,
-            unit_cost: 120.00,
-            total_cost: 3600.00,
-            status: 'pending',
-            order_date: '2025-12-10',
-            expected_delivery_date: '2025-12-20',
-            notes: 'Low stock alert'
-        },
-        {
-            po_id: 3,
-            supplier_id: 1,
-            supplier_name: 'ToyWorld Distributors',
-            toy_name: 'Hot Wheels Track Set',
-            quantity_ordered: 40,
-            unit_cost: 25.00,
-            total_cost: 1000.00,
-            status: 'shipped',
-            order_date: '2025-12-08',
-            expected_delivery_date: '2025-12-15',
-            notes: 'Regular reorder'
-        }
-    ]);
+    // State for suppliers and purchase orders (from backend)
+    const [suppliers, setSuppliers] = useState([]);
+    const [purchaseOrders, setPurchaseOrders] = useState([]);
+    const [loading, setLoading] = useState(true);
 
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -118,15 +29,69 @@ const Suppliers = () => {
         phone: '',
         address: ''
     });
+    const [poFormData, setPOFormData] = useState({
+        supplier_id: '',
+        toy_id: '',
+        quantity_ordered: '',
+        unit_cost: '',
+        expected_delivery_date: '',
+        notes: ''
+    });
+    const [toys, setToys] = useState([]);
 
-    // Auth check
+    // Auth check and fetch data
     useEffect(() => {
         if (!authLoading) {
             if (!isAuthenticated) {
                 navigate('/login', { state: { from: location.pathname } });
+            } else if (user?.role === 'admin') {
+                fetchSuppliers();
+                fetchPurchaseOrders();
             }
         }
-    }, [isAuthenticated, authLoading, navigate, location]);
+    }, [isAuthenticated, authLoading, navigate, location, user]);
+
+    // Fetch suppliers from backend
+    const fetchSuppliers = async () => {
+        try {
+            const response = await api.get('/suppliers');
+            if (response.data.success) {
+                setSuppliers(response.data.data.suppliers || []);
+            }
+        } catch (error) {
+            console.error('Error fetching suppliers:', error);
+            alert('Failed to load suppliers');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Fetch purchase orders from backend
+    const fetchPurchaseOrders = async () => {
+        try {
+            const response = await api.get('/purchase-orders');
+            if (response.data.success) {
+                setPurchaseOrders(response.data.data.purchase_orders || []);
+            }
+        } catch (error) {
+            console.error('Error fetching purchase orders:', error);
+        }
+    };
+
+    // Fetch toys for PO form
+    const fetchToys = async () => {
+        try {
+            const response = await api.get('/inventory');
+            if (response.data.success) {
+                // Handle both response formats: data.toys or data directly
+                const toysData = response.data.data?.toys || response.data.data || [];
+                setToys(Array.isArray(toysData) ? toysData : []);
+            }
+        } catch (error) {
+            console.error('Error fetching toys:', error);
+            setToys([]); // Set empty array on error
+        }
+    };
 
     // Filter suppliers
     const filteredSuppliers = suppliers.filter(supplier => {
@@ -134,16 +99,17 @@ const Suppliers = () => {
             supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             supplier.contact_person.toLowerCase().includes(searchTerm.toLowerCase()) ||
             supplier.email.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesStatus = filterStatus === 'all' || supplier.status === filterStatus;
-        return matchesSearch && matchesStatus;
+        // Backend doesn't have status field, so show all for now
+        return matchesSearch;
     });
 
     // Get status color
     const getStatusColor = (status) => {
         switch (status) {
-            case 'delivered': return '#4CAF50';
-            case 'shipped': return '#2196F3';
+            case 'received': return '#4CAF50';
+            case 'approved': return '#2196F3';
             case 'pending': return '#FF9800';
+            case 'cancelled': return '#E53E3E';
             case 'active': return '#4CAF50';
             case 'inactive': return '#999';
             default: return '#666';
@@ -172,43 +138,146 @@ const Suppliers = () => {
     };
 
     // Handle delete supplier
-    const handleDeleteSupplier = (supplierId) => {
-        if (window.confirm('Are you sure you want to delete this supplier?')) {
-            setSuppliers(suppliers.filter(s => s.supplier_id !== supplierId));
-            alert('Supplier deleted successfully!');
+    const handleDeleteSupplier = async (supplierId) => {
+        if (window.confirm('Are you sure you want to delete this supplier? This action cannot be undone.')) {
+            try {
+                const response = await api.delete(`/suppliers/${supplierId}`);
+                if (response.data.success) {
+                    alert('Supplier deleted successfully!');
+                    fetchSuppliers(); // Refresh list
+                }
+            } catch (error) {
+                console.error('Error deleting supplier:', error);
+                alert(error.response?.data?.message || 'Failed to delete supplier. Supplier may have existing purchase orders.');
+            }
         }
     };
 
     // Handle submit
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        setLoading(true);
 
-        if (modalMode === 'add') {
-            const newSupplier = {
-                supplier_id: suppliers.length + 1,
-                ...formData,
-                created_at: new Date().toISOString().split('T')[0],
-                total_orders: 0,
-                total_spent: 0,
-                status: 'active'
-            };
-            setSuppliers([...suppliers, newSupplier]);
-            alert('Supplier added successfully!');
-        } else {
-            setSuppliers(suppliers.map(s => s.supplier_id === selectedSupplier.supplier_id ? {
-                ...s,
-                ...formData
-            } : s));
-            alert('Supplier updated successfully!');
+        try {
+            if (modalMode === 'add') {
+                // Create new supplier via API
+                const response = await api.post('/suppliers', formData);
+                if (response.data.success) {
+                    alert('Supplier added successfully!');
+                    fetchSuppliers(); // Refresh list
+                }
+            } else {
+                // Update existing supplier via API
+                const response = await api.put(`/suppliers/${selectedSupplier.supplier_id}`, formData);
+                if (response.data.success) {
+                    alert('Supplier updated successfully!');
+                    fetchSuppliers(); // Refresh list
+                }
+            }
+            setShowModal(false);
+        } catch (error) {
+            console.error('Error saving supplier:', error);
+            alert(error.response?.data?.message || 'Failed to save supplier');
+        } finally {
+            setLoading(false);
         }
-
-        setShowModal(false);
     };
 
     // Handle create purchase order
     const handleCreatePO = () => {
-        alert('Purchase Order creation form would open here');
+        fetchToys(); // Load toys when opening modal
+        setPOFormData({
+            supplier_id: '',
+            toy_id: '',
+            quantity_ordered: '',
+            unit_cost: '',
+            expected_delivery_date: '',
+            notes: ''
+        });
         setShowPOModal(true);
+    };
+
+    // Handle PO form submit
+    const handlePOSubmit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+
+        try {
+            const response = await api.post('/purchase-orders', {
+                ...poFormData,
+                supplier_id: parseInt(poFormData.supplier_id),
+                toy_id: parseInt(poFormData.toy_id),
+                quantity_ordered: parseInt(poFormData.quantity_ordered),
+                unit_cost: parseFloat(poFormData.unit_cost)
+            });
+
+            if (response.data.success) {
+                alert('Purchase Order created successfully!');
+                fetchPurchaseOrders(); // Refresh list
+                setShowPOModal(false);
+            }
+        } catch (error) {
+            console.error('Error creating PO:', error);
+            alert(error.response?.data?.message || 'Failed to create purchase order');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Handle auto-generate POs
+    const handleAutoGeneratePOs = async () => {
+        if (!window.confirm('Auto-generate purchase orders for all low-stock toys?')) return;
+
+        setLoading(true);
+        try {
+            const response = await api.post('/purchase-orders/auto-generate', {
+                low_stock_threshold: 10,
+                target_stock: 50
+            });
+
+            if (response.data.success) {
+                const pos = response.data.data;
+                alert(`Successfully created ${pos.length} purchase orders for low-stock toys!`);
+                fetchPurchaseOrders(); // Refresh list
+            }
+        } catch (error) {
+            console.error('Error auto-generating POs:', error);
+            alert(error.response?.data?.message || 'Failed to auto-generate purchase orders');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Handle PO status update
+    const handleUpdatePOStatus = async (poId, newStatus, toyName, quantityOrdered) => {
+        const statusMessages = {
+            'approved': 'Approve this purchase order?',
+            'received': `Mark as received? This will add ${quantityOrdered} units of "${toyName}" to inventory.`,
+            'cancelled': 'Cancel this purchase order?'
+        };
+
+        if (!window.confirm(statusMessages[newStatus] || 'Update status?')) return;
+
+        setLoading(true);
+        try {
+            const response = await api.put(`/purchase-orders/${poId}/status`, {
+                status: newStatus
+            });
+
+            if (response.data.success) {
+                if (newStatus === 'received') {
+                    alert(`✅ Purchase order received! ${quantityOrdered} units added to inventory.`);
+                } else {
+                    alert(`Status updated to ${newStatus}!`);
+                }
+                fetchPurchaseOrders(); // Refresh list
+            }
+        } catch (error) {
+            console.error('Error updating PO status:', error);
+            alert(error.response?.data?.message || 'Failed to update status');
+        } finally {
+            setLoading(false);
+        }
     };
 
 
@@ -298,6 +367,28 @@ const Suppliers = () => {
                             <Truck size={20} />
                             Create PO
                         </button>
+                        <button
+                            onClick={handleAutoGeneratePOs}
+                            style={{
+                                padding: '15px 30px',
+                                background: 'linear-gradient(135deg, #38A169, #48BB78)',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '50px',
+                                fontSize: '16px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                boxShadow: '0 5px 15px rgba(56, 161, 105, 0.3)',
+                                transition: 'all 0.3s'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+                            onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}>
+                            <Package size={20} />
+                            Auto-Generate POs
+                        </button>
                     </div>
                 </div>
 
@@ -362,39 +453,50 @@ const Suppliers = () => {
                                     />
                                 </div>
 
-                                {/* Status Filter */}
-                                <select
-                                    value={filterStatus}
-                                    onChange={(e) => setFilterStatus(e.target.value)}
+                                {/* Refresh Button */}
+                                <button
+                                    onClick={() => {
+                                        fetchSuppliers();
+                                        fetchPurchaseOrders();
+                                    }}
                                     style={{
-                                        padding: '12px 20px',
+                                        padding: '12px 30px',
                                         fontSize: '16px',
-                                        border: '2px solid #FFE5E5',
+                                        border: '2px solid #E53E3E',
                                         borderRadius: '50px',
                                         outline: 'none',
                                         fontFamily: 'Fredoka, sans-serif',
                                         cursor: 'pointer',
-                                        background: 'white'
+                                        background: 'white',
+                                        color: '#E53E3E',
+                                        fontWeight: 'bold',
+                                        transition: 'all 0.3s'
+                                    }}
+                                    onMouseEnter={(e) => {
+                                        e.target.style.background = '#E53E3E';
+                                        e.target.style.color = 'white';
+                                    }}
+                                    onMouseLeave={(e) => {
+                                        e.target.style.background = 'white';
+                                        e.target.style.color = '#E53E3E';
                                     }}>
-                                    <option value="all">All Status</option>
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
+                                    Refresh Data
+                                </button>
 
                                 {/* Stats */}
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '20px', padding: '0 20px' }}>
                                     <div>
                                         <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#E53E3E' }}>
-                                            {suppliers.filter(s => s.status === 'active').length}
+                                            {suppliers.length}
                                         </div>
-                                        <div style={{ fontSize: '14px', color: '#666' }}>Active</div>
+                                        <div style={{ fontSize: '14px', color: '#666' }}>Total Suppliers</div>
                                     </div>
                                     <div style={{ width: '2px', height: '40px', background: '#FFE5E5' }} />
                                     <div>
                                         <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#38A169' }}>
-                                            ${suppliers.reduce((sum, s) => sum + s.total_spent, 0).toLocaleString()}
+                                            {purchaseOrders.length}
                                         </div>
-                                        <div style={{ fontSize: '14px', color: '#666' }}>Total Spent</div>
+                                        <div style={{ fontSize: '14px', color: '#666' }}>Purchase Orders</div>
                                     </div>
                                 </div>
                             </div>
@@ -420,7 +522,7 @@ const Suppliers = () => {
                                         e.currentTarget.style.transform = 'translateY(0)';
                                         e.currentTarget.style.boxShadow = '0 5px 20px rgba(0,0,0,0.1)';
                                     }}>
-                                    {/* Status Badge */}
+                                    {/* Supplier ID Badge */}
                                     <span style={{
                                         position: 'absolute',
                                         top: '20px',
@@ -429,11 +531,10 @@ const Suppliers = () => {
                                         fontSize: '12px',
                                         fontWeight: 'bold',
                                         color: 'white',
-                                        background: getStatusColor(supplier.status),
-                                        borderRadius: '20px',
-                                        textTransform: 'capitalize'
+                                        background: '#E53E3E',
+                                        borderRadius: '20px'
                                     }}>
-                                        {supplier.status}
+                                        ID: {supplier.supplier_id}
                                     </span>
 
                                     {/* Supplier Icon */}
@@ -472,18 +573,12 @@ const Suppliers = () => {
                                     </div>
 
                                     {/* Stats */}
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '20px', padding: '15px', background: '#FFF9F0', borderRadius: '12px' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '15px', marginBottom: '20px', padding: '15px', background: '#FFF9F0', borderRadius: '12px' }}>
                                         <div>
                                             <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#E53E3E' }}>
-                                                {supplier.total_orders}
+                                                {supplier.total_purchase_orders || 0}
                                             </div>
-                                            <div style={{ fontSize: '12px', color: '#666' }}>Total Orders</div>
-                                        </div>
-                                        <div>
-                                            <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#38A169' }}>
-                                                ${supplier.total_spent.toLocaleString()}
-                                            </div>
-                                            <div style={{ fontSize: '12px', color: '#666' }}>Total Spent</div>
+                                            <div style={{ fontSize: '12px', color: '#666' }}>Purchase Orders</div>
                                         </div>
                                     </div>
 
@@ -583,17 +678,26 @@ const Suppliers = () => {
                                                 ${po.total_cost.toFixed(2)}
                                             </td>
                                             <td style={{ padding: '20px' }}>
-                                                <span style={{
-                                                    padding: '6px 14px',
-                                                    fontSize: '12px',
-                                                    fontWeight: 'bold',
-                                                    color: 'white',
-                                                    background: getStatusColor(po.status),
-                                                    borderRadius: '20px',
-                                                    textTransform: 'capitalize'
-                                                }}>
-                                                    {po.status}
-                                                </span>
+                                                <select
+                                                    value={po.status}
+                                                    onChange={(e) => handleUpdatePOStatus(po.po_id, e.target.value, po.toy_name, po.quantity_ordered)}
+                                                    style={{
+                                                        padding: '8px 12px',
+                                                        fontSize: '14px',
+                                                        fontWeight: 'bold',
+                                                        color: 'white',
+                                                        background: getStatusColor(po.status),
+                                                        border: '2px solid rgba(255,255,255,0.3)',
+                                                        borderRadius: '10px',
+                                                        cursor: 'pointer',
+                                                        textTransform: 'capitalize',
+                                                        outline: 'none'
+                                                    }}>
+                                                    <option value="pending" style={{ background: '#FF9800', color: 'white' }}>Pending</option>
+                                                    <option value="approved" style={{ background: '#2196F3', color: 'white' }}>Approved</option>
+                                                    <option value="received" style={{ background: '#4CAF50', color: 'white' }}>Received</option>
+                                                    <option value="cancelled" style={{ background: '#E53E3E', color: 'white' }}>Cancelled</option>
+                                                </select>
                                             </td>
                                             <td style={{ padding: '20px', fontSize: '14px', color: '#666' }}>
                                                 {new Date(po.expected_delivery_date).toLocaleDateString('en-US', {
@@ -826,6 +930,335 @@ const Suppliers = () => {
                     </div>
                 )}
             </div>
+
+            {/* Create Purchase Order Modal */}
+            {showPOModal && (
+                <div style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'rgba(0,0,0,0.5)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 1000,
+                    padding: '20px'
+                }}>
+                    <div style={{
+                        background: 'white',
+                        borderRadius: '25px',
+                        padding: '40px',
+                        maxWidth: '600px',
+                        width: '100%',
+                        maxHeight: '90vh',
+                        overflowY: 'auto',
+                        position: 'relative'
+                    }}>
+                        {/* Close Button */}
+                        <button
+                            onClick={() => setShowPOModal(false)}
+                            style={{
+                                position: 'absolute',
+                                top: '20px',
+                                right: '20px',
+                                background: 'none',
+                                border: 'none',
+                                cursor: 'pointer',
+                                padding: '5px'
+                            }}>
+                            <X size={24} color="#666" />
+                        </button>
+
+                        {/* Modal Header */}
+                        <h2 style={{ fontSize: '28px', fontWeight: 'bold', color: '#E53E3E', marginBottom: '10px' }}>
+                            Create Purchase Order
+                        </h2>
+                        <p style={{ fontSize: '14px', color: '#666', marginBottom: '30px' }}>
+                            Order toys from suppliers to restock inventory
+                        </p>
+
+                        {/* PO Form */}
+                        <form onSubmit={handlePOSubmit}>
+                            {/* Supplier Selection */}
+                            <div style={{ marginBottom: '20px' }}>
+                                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#333', marginBottom: '8px' }}>
+                                    Supplier *
+                                </label>
+                                <select
+                                    value={poFormData.supplier_id}
+                                    onChange={(e) => {
+                                        setPOFormData({
+                                            ...poFormData,
+                                            supplier_id: e.target.value,
+                                            toy_id: '' // Reset product selection when supplier changes
+                                        });
+                                    }}
+                                    required
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px',
+                                        fontSize: '16px',
+                                        border: '2px solid #E2E8F0',
+                                        borderRadius: '10px',
+                                        outline: 'none',
+                                        fontFamily: 'Fredoka, sans-serif'
+                                    }}>
+                                    <option value="">Select Supplier</option>
+                                    {suppliers.map(supplier => (
+                                        <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                                            {supplier.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Toy Selection */}
+                            <div style={{ marginBottom: '20px' }}>
+                                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#333', marginBottom: '8px' }}>
+                                    Product *
+                                </label>
+                                <select
+                                    value={poFormData.toy_id}
+                                    onChange={(e) => {
+                                        const selectedToyId = e.target.value;
+                                        const selectedToy = toys.find(t => t.toy_id === parseInt(selectedToyId));
+
+                                        // Auto-fill supplier if product has a preferred supplier and no supplier is selected yet
+                                        if (selectedToy && selectedToy.preferred_supplier_id && !poFormData.supplier_id) {
+                                            setPOFormData({
+                                                ...poFormData,
+                                                toy_id: selectedToyId,
+                                                supplier_id: selectedToy.preferred_supplier_id.toString(),
+                                                unit_cost: (selectedToy.price * 0.6).toFixed(2) // Estimate: 60% of retail price
+                                            });
+                                        } else {
+                                            setPOFormData({
+                                                ...poFormData,
+                                                toy_id: selectedToyId,
+                                                unit_cost: selectedToy ? (selectedToy.price * 0.6).toFixed(2) : ''
+                                            });
+                                        }
+                                    }}
+                                    required
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px',
+                                        fontSize: '16px',
+                                        border: '2px solid #E2E8F0',
+                                        borderRadius: '10px',
+                                        outline: 'none',
+                                        fontFamily: 'Fredoka, sans-serif'
+                                    }}>
+                                    <option value="">Select Product</option>
+                                    {Array.isArray(toys) && toys
+                                        .filter(toy => {
+                                            // If no supplier selected, show all toys
+                                            if (!poFormData.supplier_id) return true;
+                                            // If supplier selected, show only toys with that preferred supplier
+                                            return toy.preferred_supplier_id === parseInt(poFormData.supplier_id);
+                                        })
+                                        .map(toy => (
+                                            <option key={toy.toy_id} value={toy.toy_id}>
+                                                {toy.name} (Stock: {toy.stock})
+                                            </option>
+                                        ))
+                                    }
+                                    {/* Show message if no products for selected supplier */}
+                                    {poFormData.supplier_id && Array.isArray(toys) &&
+                                        toys.filter(toy => toy.preferred_supplier_id === parseInt(poFormData.supplier_id)).length === 0 && (
+                                            <option value="" disabled>No products assigned to this supplier</option>
+                                        )}
+                                </select>
+                                {poFormData.supplier_id && Array.isArray(toys) && (
+                                    <p style={{ fontSize: '12px', color: '#666', marginTop: '8px' }}>
+                                        {toys.filter(toy => toy.preferred_supplier_id === parseInt(poFormData.supplier_id)).length > 0
+                                            ? `Showing products with this supplier as preferred supplier`
+                                            : `⚠️ No products assigned to this supplier. Assign products in Inventory page.`
+                                        }
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Quantity */}
+                            <div style={{ marginBottom: '20px' }}>
+                                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#333', marginBottom: '8px' }}>
+                                    Quantity to Order *
+                                </label>
+                                <input
+                                    type="number"
+                                    value={poFormData.quantity_ordered}
+                                    onChange={(e) => setPOFormData({ ...poFormData, quantity_ordered: e.target.value })}
+                                    required
+                                    min="1"
+                                    placeholder="Enter quantity"
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px',
+                                        fontSize: '16px',
+                                        border: '2px solid #E2E8F0',
+                                        borderRadius: '10px',
+                                        outline: 'none',
+                                        fontFamily: 'Fredoka, sans-serif'
+                                    }}
+                                />
+                            </div>
+
+                            {/* Unit Cost */}
+                            <div style={{ marginBottom: '20px' }}>
+                                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#333', marginBottom: '8px' }}>
+                                    Unit Cost ($) *
+                                </label>
+                                <input
+                                    type="number"
+                                    step="0.01"
+                                    value={poFormData.unit_cost}
+                                    onChange={(e) => setPOFormData({ ...poFormData, unit_cost: e.target.value })}
+                                    required
+                                    min="0.01"
+                                    placeholder="Enter cost per unit"
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px',
+                                        fontSize: '16px',
+                                        border: '2px solid #E2E8F0',
+                                        borderRadius: '10px',
+                                        outline: 'none',
+                                        fontFamily: 'Fredoka, sans-serif'
+                                    }}
+                                />
+                            </div>
+
+                            {/* Total Cost Display */}
+                            {poFormData.quantity_ordered && poFormData.unit_cost && (
+                                <div style={{
+                                    padding: '15px',
+                                    background: '#FFF9F0',
+                                    borderRadius: '10px',
+                                    marginBottom: '20px'
+                                }}>
+                                    <div style={{ fontSize: '14px', color: '#666', marginBottom: '5px' }}>Total Cost:</div>
+                                    <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#E53E3E' }}>
+                                        ${(parseFloat(poFormData.quantity_ordered) * parseFloat(poFormData.unit_cost)).toFixed(2)}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Expected Delivery Date */}
+                            <div style={{ marginBottom: '20px' }}>
+                                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#333', marginBottom: '8px' }}>
+                                    Expected Delivery Date
+                                </label>
+                                <input
+                                    type="date"
+                                    value={poFormData.expected_delivery_date}
+                                    onChange={(e) => setPOFormData({ ...poFormData, expected_delivery_date: e.target.value })}
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px',
+                                        fontSize: '16px',
+                                        border: '2px solid #E2E8F0',
+                                        borderRadius: '10px',
+                                        outline: 'none',
+                                        fontFamily: 'Fredoka, sans-serif'
+                                    }}
+                                />
+                            </div>
+
+                            {/* Notes */}
+                            <div style={{ marginBottom: '30px' }}>
+                                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#333', marginBottom: '8px' }}>
+                                    Notes
+                                </label>
+                                <textarea
+                                    value={poFormData.notes}
+                                    onChange={(e) => setPOFormData({ ...poFormData, notes: e.target.value })}
+                                    placeholder="Add any notes or special instructions"
+                                    rows="3"
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px',
+                                        fontSize: '16px',
+                                        border: '2px solid #E2E8F0',
+                                        borderRadius: '10px',
+                                        outline: 'none',
+                                        fontFamily: 'Fredoka, sans-serif',
+                                        resize: 'vertical'
+                                    }}
+                                />
+                            </div>
+
+                            {/* Buttons */}
+                            <div style={{ display: 'flex', gap: '10px' }}>
+                                <button
+                                    type="submit"
+                                    disabled={loading}
+                                    style={{
+                                        flex: 1,
+                                        padding: '15px',
+                                        background: loading ? '#ccc' : 'linear-gradient(135deg, #E53E3E, #FF6B47)',
+                                        color: 'white',
+                                        border: 'none',
+                                        borderRadius: '50px',
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        cursor: loading ? 'not-allowed' : 'pointer'
+                                    }}>
+                                    {loading ? 'Creating...' : 'Create Purchase Order'}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPOModal(false)}
+                                    style={{
+                                        flex: 1,
+                                        padding: '15px',
+                                        background: 'white',
+                                        color: '#666',
+                                        border: '2px solid #E2E8F0',
+                                        borderRadius: '50px',
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        cursor: 'pointer'
+                                    }}>
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+
+                        {/* Auto-Generate Option */}
+                        <div style={{
+                            marginTop: '30px',
+                            padding: '20px',
+                            background: '#E6F7EE',
+                            borderRadius: '15px',
+                            border: '2px solid #48BB78'
+                        }}>
+                            <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#2D3748', marginBottom: '10px' }}>
+                                💡 Quick Option: Auto-Generate POs
+                            </div>
+                            <div style={{ fontSize: '14px', color: '#4A5568', marginBottom: '15px' }}>
+                                Automatically create purchase orders for all toys with stock below 10 units
+                            </div>
+                            <button
+                                onClick={handleAutoGeneratePOs}
+                                disabled={loading}
+                                style={{
+                                    padding: '12px 24px',
+                                    background: loading ? '#ccc' : '#48BB78',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '50px',
+                                    fontSize: '14px',
+                                    fontWeight: 'bold',
+                                    cursor: loading ? 'not-allowed' : 'pointer'
+                                }}>
+                                {loading ? 'Generating...' : 'Auto-Generate POs'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

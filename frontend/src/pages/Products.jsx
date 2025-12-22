@@ -2,6 +2,7 @@ import { Filter, Grid, Heart, List, Search, ShoppingCart, Star } from 'lucide-re
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import api from '../services/api';
 
 const Products = () => {
     const navigate = useNavigate();
@@ -26,192 +27,93 @@ const Products = () => {
     // Filter panel visibility
     const [showFilters, setShowFilters] = useState(true);
 
-    const categories = [
-        { id: 1, name: 'Baby Care', icon: '👶' },
-        { id: 2, name: 'Toys & Games', icon: '🎮' },
-        { id: 3, name: 'Art & Craft', icon: '🎨' },
-        { id: 4, name: 'Ride Ons & Scooters', icon: '🛴' },
-        { id: 5, name: 'Furniture', icon: '🪑' },
-        { id: 6, name: 'Baby Gear', icon: '🍼' }
-    ];
+    const [categories, setCategories] = useState([]);
+    const [totalPages, setTotalPages] = useState(1);
 
     const ageGroups = ['0-6 months', '6-12 months', '1-3 years', '3-5 years', '5+ years'];
 
+    // Fetch categories on mount
     useEffect(() => {
-        fetchProducts();
+        fetchCategories();
     }, []);
 
+    // Fetch products when filters change
     useEffect(() => {
-        applyFilters();
-    }, [products, searchQuery, selectedCategories, priceRange, selectedAgeGroups, selectedRating, sortBy]);
+        fetchProducts();
+    }, [currentPage, searchQuery, selectedCategories, priceRange, sortBy]);
+
+    const fetchCategories = async () => {
+        try {
+            const response = await api.get('/categories');
+            setCategories(response.data.categories || []);
+        } catch (error) {
+            console.error('Failed to fetch categories:', error);
+            // Fallback categories if API fails
+            setCategories([
+                { category_id: 1, name: 'Baby Care' },
+                { category_id: 2, name: 'Toys & Games' },
+                { category_id: 3, name: 'Art & Craft' },
+                { category_id: 4, name: 'Ride Ons & Scooters' },
+                { category_id: 5, name: 'Furniture' },
+                { category_id: 6, name: 'Baby Gear' }
+            ]);
+        }
+    };
 
     const fetchProducts = async () => {
+        setLoading(true);
         try {
-            // Mock data for design preview
-            const mockProducts = [
-                {
-                    toy_id: 1,
-                    name: 'Teddy Bear Plush Toy',
-                    price: 29.99,
-                    original_price: 39.99,
-                    stock: 15,
-                    category_id: 1,
-                    image_url: 'https://images.unsplash.com/photo-1551361415-69c87624334f?w=400&h=400&fit=crop',
-                    rating: 5,
-                    reviews: 124,
-                    is_new: true,
-                    discount: 25,
-                    description: 'Soft and cuddly teddy bear perfect for kids'
-                },
-                {
-                    toy_id: 2,
-                    name: 'Building Blocks Set',
-                    price: 49.99,
-                    stock: 8,
-                    category_id: 2,
-                    image_url: 'https://images.unsplash.com/photo-1587654780291-39c9404d746b?w=400&h=400&fit=crop',
-                    rating: 4,
-                    reviews: 89,
-                    is_new: false,
-                    description: 'Creative building blocks for endless fun'
-                },
-                {
-                    toy_id: 3,
-                    name: 'Art & Craft Kit',
-                    price: 34.99,
-                    stock: 20,
-                    category_id: 3,
-                    image_url: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=400&h=400&fit=crop',
-                    rating: 5,
-                    reviews: 156,
-                    is_new: true,
-                    description: 'Complete art kit with paints, brushes, and canvas'
-                },
-                {
-                    toy_id: 4,
-                    name: 'Remote Control Car',
-                    price: 79.99,
-                    original_price: 99.99,
-                    stock: 5,
-                    category_id: 2,
-                    image_url: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=400&fit=crop',
-                    rating: 4,
-                    reviews: 67,
-                    discount: 20,
-                    description: 'Fast RC car with LED lights'
-                },
-                {
-                    toy_id: 5,
-                    name: 'Wooden Puzzle Set',
-                    price: 24.99,
-                    stock: 30,
-                    category_id: 2,
-                    image_url: 'https://images.unsplash.com/photo-1566576721346-d4a3b4eaeb55?w=400&h=400&fit=crop',
-                    rating: 5,
-                    reviews: 203,
-                    description: 'Educational wooden puzzles for toddlers'
-                },
-                {
-                    toy_id: 6,
-                    name: 'Baby Rattle Set',
-                    price: 19.99,
-                    stock: 0,
-                    category_id: 1,
-                    image_url: 'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?w=400&h=400&fit=crop',
-                    rating: 4,
-                    reviews: 45,
-                    description: 'Colorful rattles for babies'
-                },
-                {
-                    toy_id: 7,
-                    name: 'Kids Scooter',
-                    price: 89.99,
-                    stock: 12,
-                    category_id: 4,
-                    image_url: 'https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?w=400&h=400&fit=crop',
-                    rating: 5,
-                    reviews: 178,
-                    is_new: true,
-                    description: 'Adjustable height scooter with LED wheels'
-                },
-                {
-                    toy_id: 8,
-                    name: 'Dollhouse Playset',
-                    price: 129.99,
-                    original_price: 159.99,
-                    stock: 6,
-                    category_id: 2,
-                    image_url: 'https://images.unsplash.com/photo-1566576721346-d4a3b4eaeb55?w=400&h=400&fit=crop',
-                    rating: 5,
-                    reviews: 234,
-                    discount: 19,
-                    description: 'Beautiful 3-story dollhouse with furniture'
-                },
-                {
-                    toy_id: 9,
-                    name: 'Musical Keyboard',
-                    price: 59.99,
-                    stock: 18,
-                    category_id: 2,
-                    image_url: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=400&h=400&fit=crop',
-                    rating: 4,
-                    reviews: 92,
-                    description: 'Electronic keyboard with 37 keys'
-                },
-                {
-                    toy_id: 10,
-                    name: 'Stuffed Unicorn',
-                    price: 39.99,
-                    stock: 25,
-                    category_id: 1,
-                    image_url: 'https://images.unsplash.com/photo-1551361415-69c87624334f?w=400&h=400&fit=crop',
-                    rating: 5,
-                    reviews: 312,
-                    is_new: true,
-                    description: 'Magical unicorn plush toy'
-                },
-                {
-                    toy_id: 11,
-                    name: 'LEGO City Set',
-                    price: 99.99,
-                    stock: 10,
-                    category_id: 2,
-                    image_url: 'https://images.unsplash.com/photo-1587654780291-39c9404d746b?w=400&h=400&fit=crop',
-                    rating: 5,
-                    reviews: 445,
-                    description: 'Complete LEGO city building set'
-                },
-                {
-                    toy_id: 12,
-                    name: 'Play Kitchen Set',
-                    price: 149.99,
-                    stock: 7,
-                    category_id: 5,
-                    image_url: 'https://images.unsplash.com/photo-1566576721346-d4a3b4eaeb55?w=400&h=400&fit=crop',
-                    rating: 4,
-                    reviews: 167,
-                    description: 'Wooden play kitchen with accessories'
-                }
-            ];
+            const params = {
+                page: currentPage,
+                limit: itemsPerPage,
+                search: searchQuery || undefined,
+                category: selectedCategories.length > 0 ? selectedCategories.join(',') : undefined,
+                minPrice: priceRange[0],
+                maxPrice: priceRange[1],
+                sort: sortBy
+            };
 
-            setProducts(mockProducts);
-            setFilteredProducts(mockProducts);
-
-            // Uncomment below to use real API
-            // const response = await inventoryAPI.getAll();
-            // console.log('Products response:', response.data);
-            // const productsData = Array.isArray(response.data.data) ? response.data.data : [];
-            // setProducts(productsData);
-            // setFilteredProducts(productsData);
+            const response = await api.get('/products', { params });
+            setProducts(response.data.products || []);
+            setFilteredProducts(response.data.products || []);
+            setTotalPages(response.data.pages || 1);
         } catch (error) {
-            console.error('Error fetching products:', error);
+            console.error('Failed to fetch products:', error);
             setProducts([]);
+            setFilteredProducts([]);
         } finally {
             setLoading(false);
         }
     };
 
+    // Remove the old applyFilters function since filtering is now done by backend
     const applyFilters = () => {
+        // Filtering is now handled by the backend API
+        // This function is kept for local filtering if needed (e.g., age groups, ratings)
+        let filtered = [...products];
+
+        // Apply age group filter (if backend doesn't support it)
+        if (selectedAgeGroups.length > 0) {
+            filtered = filtered.filter(product =>
+                product.attributes?.age_range && selectedAgeGroups.some(age =>
+                    product.attributes.age_range.includes(age)
+                )
+            );
+        }
+
+        // Apply rating filter (if backend doesn't support it)
+        if (selectedRating > 0) {
+            filtered = filtered.filter(product => (product.average_rating || 0) >= selectedRating);
+        }
+
+        setFilteredProducts(filtered);
+    };
+
+    useEffect(() => {
+        applyFilters();
+    }, [products, selectedAgeGroups, selectedRating]);
+
+    const handleAddToCart = (product) => {
         let filtered = [...products];
 
         // Search filter
@@ -287,10 +189,8 @@ const Products = () => {
     };
 
     // Pagination
-    const indexOfLastItem = currentPage * itemsPerPage;
-    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-    const currentProducts = filteredProducts.slice(indexOfFirstItem, indexOfLastItem);
-    const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+    // Pagination is now handled by backend
+    const currentProducts = filteredProducts;
 
     const paginate = (pageNumber) => setCurrentPage(pageNumber);
 
@@ -376,11 +276,11 @@ const Products = () => {
                                         Categories
                                     </h4>
                                     {categories.map(category => (
-                                        <label key={category.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', cursor: 'pointer' }}>
+                                        <label key={category.category_id} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', cursor: 'pointer' }}>
                                             <input
                                                 type="checkbox"
-                                                checked={selectedCategories.includes(category.id)}
-                                                onChange={() => toggleCategory(category.id)}
+                                                checked={selectedCategories.includes(category.category_id)}
+                                                onChange={() => toggleCategory(category.category_id)}
                                                 style={{ width: '18px', height: '18px', cursor: 'pointer' }}
                                             />
                                             <span style={{ fontSize: '14px', color: '#4A5568' }}>
@@ -499,7 +399,7 @@ const Products = () => {
                         }}>
                             <div>
                                 <p style={{ fontSize: '16px', color: '#4A5568', fontWeight: '600' }}>
-                                    Showing {indexOfFirstItem + 1}-{Math.min(indexOfLastItem, filteredProducts.length)} of {filteredProducts.length} products
+                                    Showing {((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, filteredProducts.length)} of {filteredProducts.length} products
                                 </p>
                             </div>
 
@@ -771,9 +671,9 @@ const ProductCard = ({ product, viewMode, navigate, addToCart }) => {
                     </h3>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                         {[...Array(5)].map((_, i) => (
-                            <Star key={i} size={16} fill={i < (product.rating || 4) ? '#FFD93D' : 'none'} color="#FFD93D" />
+                            <Star key={i} size={16} fill={i < Math.floor(product.average_rating || 0) ? '#FFD93D' : 'none'} color="#FFD93D" />
                         ))}
-                        <span style={{ fontSize: '14px', color: '#718096' }}>({product.reviews || 0} reviews)</span>
+                        <span style={{ fontSize: '14px', color: '#718096' }}>({product.review_count || 0} reviews)</span>
                     </div>
                     <p style={{ fontSize: '14px', color: '#4A5568', marginBottom: '12px' }}>
                         {product.description || 'Amazing toy for kids of all ages!'}
@@ -947,10 +847,10 @@ const ProductCard = ({ product, viewMode, navigate, addToCart }) => {
                 {/* Rating */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '12px' }}>
                     {[...Array(5)].map((_, i) => (
-                        <Star key={i} size={14} fill={i < (product.rating || 4) ? '#FFD93D' : 'none'} color="#FFD93D" />
+                        <Star key={i} size={14} fill={i < Math.floor(product.average_rating || 0) ? '#FFD93D' : 'none'} color="#FFD93D" />
                     ))}
                     <span style={{ fontSize: '12px', color: '#718096', marginLeft: '4px' }}>
-                        ({product.reviews || 0})
+                        ({product.review_count || 0})
                     </span>
                 </div>
 

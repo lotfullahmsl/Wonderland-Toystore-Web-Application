@@ -34,7 +34,7 @@ class InventoryService:
         return Category.query.all()
     
     @staticmethod
-    def add_toy(name, category_id, price, stock, attributes=None, image_url=None):
+    def add_toy(name, category_id, price, stock, attributes=None, image_url=None, preferred_supplier_id=None):
         """
         Add new toy to inventory
         FR1.1: Admin shall add toys with details
@@ -58,7 +58,8 @@ class InventoryService:
             price=price,
             stock=stock,
             attributes=attributes,
-            image_url=image_url
+            image_url=image_url,
+            preferred_supplier_id=preferred_supplier_id
         )
         
         try:
@@ -120,7 +121,7 @@ class InventoryService:
         return Toy.query.get(toy_id)
     
     @staticmethod
-    def update_toy(toy_id, name=None, price=None, stock=None, attributes=None, image_url=None):
+    def update_toy(toy_id, name=None, price=None, stock=None, attributes=None, image_url=None, preferred_supplier_id=None):
         """
         Update toy details
         FR1.3: Admin shall update toy details
@@ -149,6 +150,9 @@ class InventoryService:
         
         if image_url is not None:
             toy.image_url = image_url
+        
+        if preferred_supplier_id is not None:
+            toy.preferred_supplier_id = preferred_supplier_id
         
         try:
             db.session.commit()
@@ -215,3 +219,132 @@ class InventoryService:
             query = query.filter(Toy.stock == 0)
         
         return query.all()
+
+    @staticmethod
+    def import_from_csv(file):
+        """Import products from CSV file"""
+        import csv
+        import io
+        
+        # Read CSV file
+        stream = io.StringIO(file.stream.read().decode("UTF8"), newline=None)
+        csv_reader = csv.DictReader(stream)
+        
+        # Validate CSV structure
+        required_columns = ['name', 'description', 'price', 'stock_quantity', 'category_id', 'age_group', 'brand']
+        first_row = next(csv_reader, None)
+        if not first_row:
+            raise ValueError("CSV file is empty")
+        
+        missing_columns = [col for col in required_columns if col not in first_row.keys()]
+        if missing_columns:
+            raise ValueError(f"Missing required columns: {', '.join(missing_columns)}")
+        
+        # Reset reader
+        stream.seek(0)
+        csv_reader = csv.DictReader(stream)
+        
+        imported_count = 0
+        skipped_count = 0
+        errors = []
+        
+        for row_num, row in enumerate(csv_reader, start=2):  # Start at 2 (header is row 1)
+            try:
+                # Validate row
+                validation_errors = InventoryService._validate_csv_row(row, row_num)
+                if validation_errors:
+                    errors.append(f"Row {row_num}: {'; '.join(validation_errors)}")
+                    skipped_count += 1
+                    continue
+                
+                # Create toy
+                toy = Toy(
+                    name=row['name'].strip(),
+                    category_id=int(row['category_id']),
+                    price=float(row['price']),
+                    stock=int(row['stock_quantity']),
+                    image_url=row.get('image_url', '').strip() or None,
+                    average_rating=float(row.get('average_rating', 0.0)),
+                    review_count=int(row.get('review_count', 0)),
+                    attributes={
+                        'age_group': row.get('age_group', '').strip(),
+                        'brand': row.get('brand', '').strip(),
+                        'description': row.get('description', '').strip()
+                    }
+                )
+                
+                db.session.add(toy)
+                imported_count += 1
+                
+                # Commit in batches of 50
+                if imported_count % 50 == 0:
+                    db.session.commit()
+                    
+            except Exception as e:
+                errors.append(f"Row {row_num}: {str(e)}")
+                skipped_count += 1
+                continue
+        
+        # Final commit
+        db.session.commit()
+        
+        return {
+            'imported': imported_count,
+            'skipped': skipped_count,
+            'errors': errors[:10]  # Return first 10 errors
+        }
+    
+    @staticmethod
+    def _validate_csv_row(row, row_num):
+        """Validate a single CSV row"""
+        errors = []
+        
+        # Required fields
+        required_fields = ['name', 'description', 'price', 'stock_quantity', 'category_id', 'age_group', 'brand']
+        for field in required_fields:
+            if not row.get(field) or str(row.get(field)).strip() == '':
+                errors.append(f"Missing required field: {field}")
+        
+        # Validate price
+        try:
+            price = float(row.get('price', 0))
+            if price <= 0:
+                errors.append("Price must be greater than 0")
+        except ValueError:
+            errors.append("Invalid price format")
+        
+        # Validate stock_quantity
+        try:
+            stock = int(row.get('stock_quantity', 0))
+            if stock < 0:
+                errors.append("Stock quantity cannot be negative")
+        except ValueError:
+            errors.append("Invalid stock quantity format")
+        
+        # Validate category_id
+        try:
+            category_id = int(row.get('category_id', 0))
+            if category_id not in [1, 2, 3, 4, 5]:
+                errors.append("Category ID must be between 1 and 5")
+        except ValueError:
+            errors.append("Invalid category ID format")
+        
+        # Validate average_rating
+        if row.get('average_rating'):
+            try:
+                rating = float(row.get('average_rating', 0))
+                if rating < 0 or rating > 5:
+                    errors.append("Average rating must be between 0 and 5")
+            except ValueError:
+                errors.append("Invalid average rating format")
+        
+        # Validate review_count
+        if row.get('review_count'):
+            try:
+                review_count = int(row.get('review_count', 0))
+                if review_count < 0:
+                    errors.append("Review count cannot be negative")
+            except ValueError:
+                errors.append("Invalid review count format")
+        
+        return errors

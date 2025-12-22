@@ -13,8 +13,9 @@ class Toy(db.Model):
     # Primary Key
     toy_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     
-    # Foreign Key
+    # Foreign Keys
     category_id = db.Column(db.Integer, db.ForeignKey('categories.category_id'), nullable=False, index=True)
+    preferred_supplier_id = db.Column(db.Integer, db.ForeignKey('suppliers.supplier_id'), nullable=True, index=True)
     
     # Toy Fields
     name = db.Column(db.String(255), nullable=False)
@@ -27,6 +28,10 @@ class Toy(db.Model):
     
     # Image
     image_url = db.Column(db.String(500), nullable=True)
+    
+    # Ratings (auto-updated by triggers)
+    average_rating = db.Column(db.Numeric(3, 2), default=0.00, nullable=False)
+    review_count = db.Column(db.Integer, default=0, nullable=False)
     
     # Timestamp
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
@@ -49,6 +54,10 @@ class Toy(db.Model):
             'stock': self.stock,
             'attributes': self.attributes,
             'image_url': self.image_url,
+            'preferred_supplier_id': self.preferred_supplier_id,
+            'preferred_supplier_name': self.preferred_supplier.name if self.preferred_supplier else None,
+            'average_rating': float(self.average_rating) if self.average_rating else 0.0,
+            'review_count': self.review_count,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'low_stock': self.stock < 10
         }

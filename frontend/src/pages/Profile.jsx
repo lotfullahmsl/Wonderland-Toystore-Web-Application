@@ -1,13 +1,19 @@
 import { Lock, Mail, MapPin, User } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { authAPI } from '../services/api';
 
 const Profile = () => {
+    const { user } = useAuth();
     const [activeTab, setActiveTab] = useState('profile');
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
+    const [success, setSuccess] = useState('');
+
     const [profileData, setProfileData] = useState({
-        name: 'John Doe',
-        email: 'john@example.com',
-        address: '123 Main Street, City, Country',
-        phone: '+1 234 567 8900'
+        name: '',
+        email: '',
+        address: ''
     });
 
     const [passwordData, setPasswordData] = useState({
@@ -15,6 +21,17 @@ const Profile = () => {
         newPassword: '',
         confirmPassword: ''
     });
+
+    // Load user data on mount
+    useEffect(() => {
+        if (user) {
+            setProfileData({
+                name: user.name || '',
+                email: user.email || '',
+                address: user.address || ''
+            });
+        }
+    }, [user]);
 
     const handleProfileChange = (e) => {
         setProfileData({ ...profileData, [e.target.name]: e.target.value });
@@ -24,19 +41,58 @@ const Profile = () => {
         setPasswordData({ ...passwordData, [e.target.name]: e.target.value });
     };
 
-    const handleProfileSubmit = (e) => {
+    const handleProfileSubmit = async (e) => {
         e.preventDefault();
-        alert('Profile updated successfully!');
+        setError('');
+        setSuccess('');
+        setLoading(true);
+
+        try {
+            await authAPI.updateProfile({
+                name: profileData.name,
+                address: profileData.address
+            });
+            setSuccess('Profile updated successfully!');
+
+            // Update user in localStorage
+            const updatedUser = { ...user, name: profileData.name, address: profileData.address };
+            localStorage.setItem('user', JSON.stringify(updatedUser));
+        } catch (err) {
+            setError(err.response?.data?.message || 'Failed to update profile');
+        } finally {
+            setLoading(false);
+        }
     };
 
-    const handlePasswordSubmit = (e) => {
+    const handlePasswordSubmit = async (e) => {
         e.preventDefault();
+        setError('');
+        setSuccess('');
+
         if (passwordData.newPassword !== passwordData.confirmPassword) {
-            alert('Passwords do not match!');
+            setError('Passwords do not match!');
             return;
         }
-        alert('Password changed successfully!');
-        setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+
+        if (passwordData.newPassword.length < 8) {
+            setError('New password must be at least 8 characters long!');
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            await authAPI.changePassword({
+                old_password: passwordData.currentPassword,
+                new_password: passwordData.newPassword
+            });
+            setSuccess('Password changed successfully!');
+            setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+        } catch (err) {
+            setError(err.response?.data?.message || 'Failed to change password');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -90,6 +146,16 @@ const Profile = () => {
                         borderRadius: '25px',
                         boxShadow: '0 10px 30px rgba(0,0,0,0.1)'
                     }}>
+                        {error && (
+                            <div style={{ background: 'rgba(229, 62, 62, 0.1)', border: '2px solid #E53E3E', color: '#C53030', padding: '12px 16px', borderRadius: '15px', marginBottom: '20px', fontSize: '14px', fontWeight: '600' }}>
+                                {error}
+                            </div>
+                        )}
+                        {success && (
+                            <div style={{ background: 'rgba(72, 187, 120, 0.1)', border: '2px solid #48BB78', color: '#2E7D32', padding: '12px 16px', borderRadius: '15px', marginBottom: '20px', fontSize: '14px', fontWeight: '600' }}>
+                                {success}
+                            </div>
+                        )}
                         <form onSubmit={handleProfileSubmit}>
                             <div style={{ marginBottom: '25px' }}>
                                 <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '16px', fontWeight: '600', color: '#333', marginBottom: '10px' }}>
@@ -157,20 +223,21 @@ const Profile = () => {
 
                             <button
                                 type="submit"
+                                disabled={loading}
                                 style={{
                                     width: '100%',
                                     padding: '15px',
                                     fontSize: '18px',
                                     fontWeight: 'bold',
                                     color: 'white',
-                                    background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
+                                    background: loading ? '#ccc' : 'linear-gradient(135deg, #E53E3E, #FF6B47)',
                                     border: 'none',
                                     borderRadius: '15px',
-                                    cursor: 'pointer',
+                                    cursor: loading ? 'not-allowed' : 'pointer',
                                     boxShadow: '0 5px 15px rgba(229, 62, 62, 0.3)'
                                 }}
                             >
-                                Save Changes
+                                {loading ? 'Saving...' : 'Save Changes'}
                             </button>
                         </form>
                     </div>
@@ -184,6 +251,16 @@ const Profile = () => {
                         borderRadius: '25px',
                         boxShadow: '0 10px 30px rgba(0,0,0,0.1)'
                     }}>
+                        {error && (
+                            <div style={{ background: 'rgba(229, 62, 62, 0.1)', border: '2px solid #E53E3E', color: '#C53030', padding: '12px 16px', borderRadius: '15px', marginBottom: '20px', fontSize: '14px', fontWeight: '600' }}>
+                                {error}
+                            </div>
+                        )}
+                        {success && (
+                            <div style={{ background: 'rgba(72, 187, 120, 0.1)', border: '2px solid #48BB78', color: '#2E7D32', padding: '12px 16px', borderRadius: '15px', marginBottom: '20px', fontSize: '14px', fontWeight: '600' }}>
+                                {success}
+                            </div>
+                        )}
                         <form onSubmit={handlePasswordSubmit}>
                             <div style={{ marginBottom: '25px' }}>
                                 <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '16px', fontWeight: '600', color: '#333', marginBottom: '10px' }}>
@@ -255,20 +332,21 @@ const Profile = () => {
 
                             <button
                                 type="submit"
+                                disabled={loading}
                                 style={{
                                     width: '100%',
                                     padding: '15px',
                                     fontSize: '18px',
                                     fontWeight: 'bold',
                                     color: 'white',
-                                    background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
+                                    background: loading ? '#ccc' : 'linear-gradient(135deg, #E53E3E, #FF6B47)',
                                     border: 'none',
                                     borderRadius: '15px',
-                                    cursor: 'pointer',
+                                    cursor: loading ? 'not-allowed' : 'pointer',
                                     boxShadow: '0 5px 15px rgba(229, 62, 62, 0.3)'
                                 }}
                             >
-                                Change Password
+                                {loading ? 'Changing...' : 'Change Password'}
                             </button>
                         </form>
                     </div>

@@ -118,3 +118,26 @@ class CartController:
                 'message': message,
                 'error_code': 'REMOVE_FROM_CART_FAILED'
             }), 400
+
+    @staticmethod
+    @jwt_required()
+    def clear_cart():
+        """
+        DELETE /api/cart/clear
+        Clear all items from user's cart
+        """
+        user_id = int(get_jwt_identity())
+        
+        success, message = CartService.clear_cart(user_id)
+        
+        if success:
+            return jsonify({
+                'success': True,
+                'message': message
+            }), 200
+        else:
+            return jsonify({
+                'success': False,
+                'message': message,
+                'error_code': 'CLEAR_CART_FAILED'
+            }), 400

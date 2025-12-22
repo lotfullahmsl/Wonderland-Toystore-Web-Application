@@ -2,47 +2,40 @@ import { Edit2, Lock, Package, Plus, Search, Trash2, Upload, X } from 'lucide-re
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 
 const Inventory = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { user, isAuthenticated, authLoading } = useAuth();
 
-    // Mock categories data
-    const categories = [
-        { id: 1, name: 'Electronic Toys' },
-        { id: 2, name: 'Plush Toys' },
-        { id: 3, name: 'Board Games' },
-        { id: 4, name: 'Action Figures' },
-        { id: 5, name: 'Building Toys' },
-        { id: 6, name: 'Dolls' },
-        { id: 7, name: 'Vehicles' },
-        { id: 8, name: 'Art & Crafts' }
-    ];
-
-    // Mock toys data
-    const [toys, setToys] = useState([
-        { toy_id: 1, name: 'LEGO Star Wars Set', category_id: 5, price: 89.99, stock: 25, image_url: null, attributes: { pieces: 500, age: '8+' } },
-        { toy_id: 2, name: 'Barbie Dreamhouse', category_id: 6, price: 199.99, stock: 8, image_url: null, attributes: { height: '3ft', rooms: 8 } },
-        { toy_id: 3, name: 'Hot Wheels Track Set', category_id: 7, price: 49.99, stock: 15, image_url: null, attributes: { tracks: 20, cars: 5 } },
-        { toy_id: 4, name: 'Nerf Elite Blaster', category_id: 4, price: 34.99, stock: 4, image_url: null, attributes: { range: '90ft', darts: 12 } },
-        { toy_id: 5, name: 'Teddy Bear Plush', category_id: 2, price: 24.99, stock: 50, image_url: null, attributes: { size: 'Medium', material: 'Soft Cotton' } }
-    ]);
-
+    // State for dynamic data from API
+    const [categories, setCategories] = useState([]);
+    const [suppliers, setSuppliers] = useState([]);
+    const [toys, setToys] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterCategory, setFilterCategory] = useState('all');
     const [showModal, setShowModal] = useState(false);
     const [modalMode, setModalMode] = useState('add'); // 'add' or 'edit'
     const [selectedToy, setSelectedToy] = useState(null);
+    const [showCsvModal, setShowCsvModal] = useState(false);
+    const [csvFile, setCsvFile] = useState(null);
+    const [importing, setImporting] = useState(false);
+    const [showCategoryModal, setShowCategoryModal] = useState(false);
+    const [categoryFormData, setCategoryFormData] = useState({
+        name: '',
+        description: ''
+    });
     const [formData, setFormData] = useState({
         name: '',
         category_id: '',
         price: '',
         stock: '',
         image_url: '',
+        preferred_supplier_id: '',
         attributes: {}
     });
-
 
     // Auth check
     useEffect(() => {
@@ -53,6 +46,48 @@ const Inventory = () => {
         }
     }, [isAuthenticated, authLoading, navigate, location]);
 
+    // Fetch categories and toys on mount
+    useEffect(() => {
+        if (isAuthenticated && user?.role === 'admin') {
+            fetchCategories();
+            fetchToys();
+        }
+    }, [isAuthenticated, user]);
+
+    const fetchCategories = async () => {
+        try {
+            const response = await api.get('/categories');
+            setCategories(response.data.categories || []);
+        } catch (error) {
+            console.error('Failed to fetch categories:', error);
+            alert('Failed to load categories');
+        }
+    };
+
+    const fetchSuppliers = async () => {
+        try {
+            const response = await api.get('/suppliers');
+            if (response.data.success) {
+                setSuppliers(response.data.data.suppliers || []);
+            }
+        } catch (error) {
+            console.error('Failed to fetch suppliers:', error);
+        }
+    };
+
+    const fetchToys = async () => {
+        setLoading(true);
+        try {
+            const response = await api.get('/inventory');
+            setToys(response.data.data.toys || []);
+        } catch (error) {
+            console.error('Failed to fetch toys:', error);
+            alert('Failed to load inventory');
+        } finally {
+            setLoading(false);
+        }
+    };
+
     // Filter toys
     const filteredToys = toys.filter(toy => {
         const matchesSearch = toy.name.toLowerCase().includes(searchTerm.toLowerCase());
@@ -61,13 +96,14 @@ const Inventory = () => {
     });
 
     const getCategoryName = (categoryId) => {
-        const category = categories.find(c => c.id === categoryId);
+        const category = categories.find(c => c.category_id === categoryId);
         return category ? category.name : 'Unknown';
     };
 
     const handleAddToy = () => {
         setModalMode('add');
-        setFormData({ name: '', category_id: '', price: '', stock: '', image_url: '', attributes: {} });
+        setFormData({ name: '', category_id: '', price: '', stock: '', image_url: '', preferred_supplier_id: '', attributes: {} });
+        fetchSuppliers(); // Load suppliers when opening modal
         setShowModal(true);
     };
 
@@ -80,53 +116,122 @@ const Inventory = () => {
             price: toy.price,
             stock: toy.stock,
             image_url: toy.image_url || '',
+            preferred_supplier_id: toy.preferred_supplier_id || '',
             attributes: toy.attributes || {}
         });
+        fetchSuppliers(); // Load suppliers when opening modal
         setShowModal(true);
     };
 
-    const handleDeleteToy = (toyId) => {
+    const handleDeleteToy = async (toyId) => {
         if (window.confirm('Are you sure you want to delete this toy?')) {
-            setToys(toys.filter(t => t.toy_id !== toyId));
-            alert('Toy deleted successfully!');
+            try {
+                await api.delete(`/inventory/${toyId}`);
+                alert('Toy deleted successfully!');
+                fetchToys(); // Refresh the list
+            } catch (error) {
+                console.error('Failed to delete toy:', error);
+                alert('Failed to delete toy. Please try again.');
+            }
         }
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (modalMode === 'add') {
-            const newToy = {
-                toy_id: toys.length + 1,
-                ...formData,
-                price: parseFloat(formData.price),
-                stock: parseInt(formData.stock),
-                category_id: parseInt(formData.category_id)
-            };
-            setToys([...toys, newToy]);
-            alert('Toy added successfully!');
-        } else {
-            setToys(toys.map(t => t.toy_id === selectedToy.toy_id ? {
-                ...t,
-                ...formData,
-                price: parseFloat(formData.price),
-                stock: parseInt(formData.stock),
-                category_id: parseInt(formData.category_id)
-            } : t));
-            alert('Toy updated successfully!');
+        const toyData = {
+            name: formData.name,
+            category_id: parseInt(formData.category_id),
+            price: parseFloat(formData.price),
+            stock: parseInt(formData.stock),
+            image_url: formData.image_url || null,
+            preferred_supplier_id: formData.preferred_supplier_id ? parseInt(formData.preferred_supplier_id) : null,
+            attributes: formData.attributes
+        };
+
+        try {
+            if (modalMode === 'add') {
+                await api.post('/inventory', toyData);
+                alert('Toy added successfully!');
+            } else {
+                await api.put(`/inventory/${selectedToy.toy_id}`, toyData);
+                alert('Toy updated successfully!');
+            }
+            setShowModal(false);
+            fetchToys(); // Refresh the list
+        } catch (error) {
+            console.error('Failed to save toy:', error);
+            alert(`Failed to ${modalMode === 'add' ? 'add' : 'update'} toy. Please try again.`);
+        }
+    };
+
+    const handleCsvImport = async () => {
+        if (!csvFile) {
+            alert('Please select a CSV file');
+            return;
         }
 
-        setShowModal(false);
+        setImporting(true);
+        const formData = new FormData();
+        formData.append('file', csvFile);
+
+        try {
+            const response = await api.post('/inventory/import-csv', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            });
+
+            const result = response.data.data;
+
+            // Close modal first
+            setShowCsvModal(false);
+            setCsvFile(null);
+            setImporting(false);
+
+            // Show success message
+            alert(`✅ Import Complete!\n\nImported: ${result.imported} products\nSkipped: ${result.skipped} products${result.errors.length > 0 ? '\n\nFirst few errors:\n' + result.errors.join('\n') : ''}`);
+
+            // Reload the page to show new products
+            window.location.reload();
+
+        } catch (error) {
+            console.error('CSV import failed:', error);
+            alert(`❌ Import failed: ${error.response?.data?.message || error.message}`);
+            setImporting(false);
+        }
+    };
+
+    const handleAddCategory = async (e) => {
+        e.preventDefault();
+
+        if (!categoryFormData.name.trim()) {
+            alert('Category name is required');
+            return;
+        }
+
+        try {
+            const response = await api.post('/inventory/categories', {
+                name: categoryFormData.name.trim(),
+                description: categoryFormData.description.trim() || null
+            });
+
+            alert('✅ Category added successfully!');
+            setShowCategoryModal(false);
+            setCategoryFormData({ name: '', description: '' });
+            fetchCategories(); // Refresh categories list
+        } catch (error) {
+            console.error('Failed to add category:', error);
+            alert(`❌ Failed to add category: ${error.response?.data?.message || error.message}`);
+        }
     };
 
 
     // Loading state
-    if (authLoading) {
+    if (authLoading || loading) {
         return (
             <div style={{ fontFamily: 'Fredoka, sans-serif', minHeight: '100vh', background: '#FFF5F5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <div style={{ textAlign: 'center' }}>
                     <div style={{ fontSize: '48px', marginBottom: '20px' }}>⏳</div>
-                    <p style={{ fontSize: '18px', color: '#666' }}>Loading...</p>
+                    <p style={{ fontSize: '18px', color: '#666' }}>Loading inventory...</p>
                 </div>
             </div>
         );
@@ -161,28 +266,74 @@ const Inventory = () => {
                             Manage your toy inventory, stock levels, and categories
                         </p>
                     </div>
-                    <button
-                        onClick={handleAddToy}
-                        style={{
-                            padding: '15px 30px',
-                            background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: '50px',
-                            fontSize: '16px',
-                            fontWeight: 'bold',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '10px',
-                            boxShadow: '0 5px 15px rgba(229, 62, 62, 0.3)',
-                            transition: 'all 0.3s'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
-                        onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}>
-                        <Plus size={20} />
-                        Add New Toy
-                    </button>
+                    <div style={{ display: 'flex', gap: '15px' }}>
+                        <button
+                            onClick={() => setShowCategoryModal(true)}
+                            style={{
+                                padding: '15px 30px',
+                                background: 'linear-gradient(135deg, #805AD5, #9F7AEA)',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '50px',
+                                fontSize: '16px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                boxShadow: '0 5px 15px rgba(128, 90, 213, 0.3)',
+                                transition: 'all 0.3s'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+                            onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}>
+                            <Plus size={20} />
+                            Add Category
+                        </button>
+                        <button
+                            onClick={() => setShowCsvModal(true)}
+                            style={{
+                                padding: '15px 30px',
+                                background: 'linear-gradient(135deg, #38A169, #48BB78)',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '50px',
+                                fontSize: '16px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                boxShadow: '0 5px 15px rgba(56, 161, 105, 0.3)',
+                                transition: 'all 0.3s'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+                            onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}>
+                            <Upload size={20} />
+                            Import from CSV
+                        </button>
+                        <button
+                            onClick={handleAddToy}
+                            style={{
+                                padding: '15px 30px',
+                                background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '50px',
+                                fontSize: '16px',
+                                fontWeight: 'bold',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                boxShadow: '0 5px 15px rgba(229, 62, 62, 0.3)',
+                                transition: 'all 0.3s'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+                            onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}>
+                            <Plus size={20} />
+                            Add New Toy
+                        </button>
+                    </div>
                 </div>
 
 
@@ -225,7 +376,7 @@ const Inventory = () => {
                             }}>
                             <option value="all">All Categories</option>
                             {categories.map(cat => (
-                                <option key={cat.id} value={cat.id}>{cat.name}</option>
+                                <option key={cat.category_id} value={cat.category_id}>{cat.name}</option>
                             ))}
                         </select>
 
@@ -462,9 +613,39 @@ const Inventory = () => {
                                         }}>
                                         <option value="">Select a category</option>
                                         {categories.map(cat => (
-                                            <option key={cat.id} value={cat.id}>{cat.name}</option>
+                                            <option key={cat.category_id} value={cat.category_id}>{cat.name}</option>
                                         ))}
                                     </select>
+                                </div>
+
+                                {/* Preferred Supplier */}
+                                <div style={{ marginBottom: '20px' }}>
+                                    <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#333', marginBottom: '8px' }}>
+                                        Preferred Supplier (Optional)
+                                    </label>
+                                    <select
+                                        value={formData.preferred_supplier_id}
+                                        onChange={(e) => setFormData({ ...formData, preferred_supplier_id: e.target.value })}
+                                        style={{
+                                            width: '100%',
+                                            padding: '12px 15px',
+                                            fontSize: '16px',
+                                            border: '2px solid #FFE5E5',
+                                            borderRadius: '12px',
+                                            outline: 'none',
+                                            fontFamily: 'Fredoka, sans-serif',
+                                            cursor: 'pointer'
+                                        }}>
+                                        <option value="">No preferred supplier</option>
+                                        {suppliers.map(supplier => (
+                                            <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                                                {supplier.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <p style={{ fontSize: '12px', color: '#999', marginTop: '5px' }}>
+                                        This supplier will be auto-selected when creating purchase orders
+                                    </p>
                                 </div>
 
 
@@ -635,6 +816,335 @@ const Inventory = () => {
                                         onMouseEnter={(e) => e.currentTarget.style.background = '#F3F4F6'}
                                         onMouseLeave={(e) => e.currentTarget.style.background = 'white'}>
                                         Cancel
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+                {/* CSV Import Modal */}
+                {showCsvModal && (
+                    <div style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        background: 'rgba(0,0,0,0.5)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 1000,
+                        padding: '20px'
+                    }}>
+                        <div style={{
+                            background: 'white',
+                            borderRadius: '25px',
+                            padding: '40px',
+                            maxWidth: '600px',
+                            width: '100%',
+                            position: 'relative',
+                            boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
+                        }}>
+                            <button
+                                onClick={() => {
+                                    setShowCsvModal(false);
+                                    setCsvFile(null);
+                                }}
+                                style={{
+                                    position: 'absolute',
+                                    top: '20px',
+                                    right: '20px',
+                                    background: '#FFE5E5',
+                                    border: 'none',
+                                    borderRadius: '50%',
+                                    width: '40px',
+                                    height: '40px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.3s'
+                                }}
+                                onMouseEnter={(e) => e.currentTarget.style.background = '#E53E3E'}
+                                onMouseLeave={(e) => e.currentTarget.style.background = '#FFE5E5'}>
+                                <X size={20} color="#E53E3E" />
+                            </button>
+
+                            <h2 style={{ fontSize: '32px', fontWeight: 'bold', color: '#38A169', marginBottom: '10px' }}>
+                                📦 Import Products from CSV
+                            </h2>
+                            <p style={{ fontSize: '14px', color: '#666', marginBottom: '30px' }}>
+                                Upload a CSV file to bulk import products into your inventory
+                            </p>
+
+                            {/* CSV Format Info */}
+                            <div style={{
+                                background: '#F0FFF4',
+                                border: '2px solid #38A169',
+                                borderRadius: '15px',
+                                padding: '20px',
+                                marginBottom: '25px'
+                            }}>
+                                <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#38A169', marginBottom: '10px' }}>
+                                    📋 Required CSV Columns:
+                                </h3>
+                                <ul style={{ fontSize: '14px', color: '#666', lineHeight: '1.8', paddingLeft: '20px' }}>
+                                    <li><strong>name</strong> - Product name</li>
+                                    <li><strong>description</strong> - Product description</li>
+                                    <li><strong>price</strong> - Price in dollars (e.g., 24.99)</li>
+                                    <li><strong>stock_quantity</strong> - Number in stock</li>
+                                    <li><strong>category_id</strong> - Category (1-5)</li>
+                                    <li><strong>age_group</strong> - Age range (e.g., "3-5")</li>
+                                    <li><strong>brand</strong> - Brand name</li>
+                                    <li><strong>image_url</strong> - Image URL (optional)</li>
+                                    <li><strong>average_rating</strong> - Rating 0-5 (optional)</li>
+                                    <li><strong>review_count</strong> - Number of reviews (optional)</li>
+                                </ul>
+                            </div>
+
+                            {/* File Input */}
+                            <div style={{ marginBottom: '25px' }}>
+                                <label style={{
+                                    display: 'block',
+                                    fontSize: '16px',
+                                    fontWeight: '600',
+                                    color: '#333',
+                                    marginBottom: '10px'
+                                }}>
+                                    Select CSV File
+                                </label>
+                                <input
+                                    type="file"
+                                    accept=".csv"
+                                    onChange={(e) => setCsvFile(e.target.files[0])}
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px 15px',
+                                        fontSize: '16px',
+                                        border: '2px solid #E5E7EB',
+                                        borderRadius: '12px',
+                                        outline: 'none',
+                                        fontFamily: 'Fredoka, sans-serif',
+                                        cursor: 'pointer'
+                                    }}
+                                />
+                                {csvFile && (
+                                    <p style={{ fontSize: '14px', color: '#38A169', marginTop: '8px' }}>
+                                        ✓ Selected: {csvFile.name}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div style={{ display: 'flex', gap: '15px', justifyContent: 'flex-end' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowCsvModal(false);
+                                        setCsvFile(null);
+                                    }}
+                                    style={{
+                                        padding: '12px 30px',
+                                        background: 'white',
+                                        color: '#666',
+                                        border: '2px solid #E5E7EB',
+                                        borderRadius: '50px',
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.3s'
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.background = '#F3F4F6'}
+                                    onMouseLeave={(e) => e.currentTarget.style.background = 'white'}>
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={handleCsvImport}
+                                    disabled={!csvFile || importing}
+                                    style={{
+                                        padding: '12px 30px',
+                                        background: importing ? '#9CA3AF' : 'linear-gradient(135deg, #38A169, #48BB78)',
+                                        color: 'white',
+                                        border: 'none',
+                                        borderRadius: '50px',
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        cursor: importing || !csvFile ? 'not-allowed' : 'pointer',
+                                        transition: 'all 0.3s',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '10px'
+                                    }}>
+                                    {importing ? (
+                                        <>
+                                            <div style={{
+                                                width: '16px',
+                                                height: '16px',
+                                                border: '2px solid white',
+                                                borderTop: '2px solid transparent',
+                                                borderRadius: '50%',
+                                                animation: 'spin 1s linear infinite'
+                                            }} />
+                                            Importing...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Upload size={20} />
+                                            Upload & Import
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Add Category Modal */}
+                {showCategoryModal && (
+                    <div style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        background: 'rgba(0,0,0,0.5)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 1000,
+                        padding: '20px'
+                    }}>
+                        <div style={{
+                            background: 'white',
+                            borderRadius: '25px',
+                            padding: '40px',
+                            maxWidth: '500px',
+                            width: '100%',
+                            position: 'relative',
+                            boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
+                        }}>
+                            <button
+                                onClick={() => {
+                                    setShowCategoryModal(false);
+                                    setCategoryFormData({ name: '', description: '' });
+                                }}
+                                style={{
+                                    position: 'absolute',
+                                    top: '20px',
+                                    right: '20px',
+                                    background: '#FFE5E5',
+                                    border: 'none',
+                                    borderRadius: '50%',
+                                    width: '40px',
+                                    height: '40px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.3s'
+                                }}
+                                onMouseEnter={(e) => e.currentTarget.style.background = '#E53E3E'}
+                                onMouseLeave={(e) => e.currentTarget.style.background = '#FFE5E5'}>
+                                <X size={20} color="#E53E3E" />
+                            </button>
+
+                            <h2 style={{ fontSize: '32px', fontWeight: 'bold', color: '#805AD5', marginBottom: '10px' }}>
+                                📁 Add New Category
+                            </h2>
+                            <p style={{ fontSize: '14px', color: '#666', marginBottom: '30px' }}>
+                                Create a new product category for your inventory
+                            </p>
+
+                            <form onSubmit={handleAddCategory}>
+                                {/* Category Name */}
+                                <div style={{ marginBottom: '20px' }}>
+                                    <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#333', marginBottom: '8px' }}>
+                                        Category Name *
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={categoryFormData.name}
+                                        onChange={(e) => setCategoryFormData({ ...categoryFormData, name: e.target.value })}
+                                        required
+                                        placeholder="e.g., Educational Toys"
+                                        style={{
+                                            width: '100%',
+                                            padding: '12px 15px',
+                                            fontSize: '16px',
+                                            border: '2px solid #E5E7EB',
+                                            borderRadius: '12px',
+                                            outline: 'none',
+                                            fontFamily: 'Fredoka, sans-serif'
+                                        }}
+                                    />
+                                </div>
+
+                                {/* Category Description */}
+                                <div style={{ marginBottom: '25px' }}>
+                                    <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#333', marginBottom: '8px' }}>
+                                        Description (Optional)
+                                    </label>
+                                    <textarea
+                                        value={categoryFormData.description}
+                                        onChange={(e) => setCategoryFormData({ ...categoryFormData, description: e.target.value })}
+                                        placeholder="Brief description of this category..."
+                                        rows="3"
+                                        style={{
+                                            width: '100%',
+                                            padding: '12px 15px',
+                                            fontSize: '16px',
+                                            border: '2px solid #E5E7EB',
+                                            borderRadius: '12px',
+                                            outline: 'none',
+                                            fontFamily: 'Fredoka, sans-serif',
+                                            resize: 'vertical'
+                                        }}
+                                    />
+                                </div>
+
+                                {/* Action Buttons */}
+                                <div style={{ display: 'flex', gap: '15px', justifyContent: 'flex-end' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setShowCategoryModal(false);
+                                            setCategoryFormData({ name: '', description: '' });
+                                        }}
+                                        style={{
+                                            padding: '12px 30px',
+                                            background: 'white',
+                                            color: '#666',
+                                            border: '2px solid #E5E7EB',
+                                            borderRadius: '50px',
+                                            fontSize: '16px',
+                                            fontWeight: 'bold',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.3s'
+                                        }}
+                                        onMouseEnter={(e) => e.currentTarget.style.background = '#F3F4F6'}
+                                        onMouseLeave={(e) => e.currentTarget.style.background = 'white'}>
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        style={{
+                                            padding: '12px 30px',
+                                            background: 'linear-gradient(135deg, #805AD5, #9F7AEA)',
+                                            color: 'white',
+                                            border: 'none',
+                                            borderRadius: '50px',
+                                            fontSize: '16px',
+                                            fontWeight: 'bold',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.3s',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '10px'
+                                        }}>
+                                        <Plus size={20} />
+                                        Add Category
                                     </button>
                                 </div>
                             </form>

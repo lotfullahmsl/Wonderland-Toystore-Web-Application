@@ -1,9 +1,14 @@
 import { Baby, Check, ChevronRight, Gift, Heart, Paintbrush, Palette, Puzzle, Rocket, ShoppingCart, Sparkles, Star, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import api from '../services/api';
 import './Landing.css';
 
 const Landing = () => {
   const navigate = useNavigate();
+  const [featuredProducts, setFeaturedProducts] = useState([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+
   const floatingIcons = [
     <Star key="star" size={36} />,
     <Sparkles key="sparkles" size={36} />,
@@ -16,6 +21,26 @@ const Landing = () => {
     <Paintbrush key="paintbrush" size={36} />,
     <Palette key="palette" size={36} />,
   ];
+
+  // Fetch featured products on mount
+  useEffect(() => {
+    fetchFeaturedProducts();
+  }, []);
+
+  const fetchFeaturedProducts = async () => {
+    setLoadingProducts(true);
+    try {
+      const response = await api.get('/products', {
+        params: { limit: 12, sort: 'newest' }
+      });
+      setFeaturedProducts(response.data.products || []);
+    } catch (error) {
+      console.error('Failed to fetch featured products:', error);
+      setFeaturedProducts([]);
+    } finally {
+      setLoadingProducts(false);
+    }
+  };
 
   return (
     <div className="landing-page">
@@ -219,111 +244,73 @@ const Landing = () => {
         <div className="container">
           <h2 className="section-title">New arrivals and Trending</h2>
 
-          <div className="products-grid">
-            <div className="product-card">
-              <div className="product-badge">New</div>
-              <div className="product-image">
-                <img src="https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?w=250&h=200&fit=crop" alt="Wooden Rabbit Toy" />
-              </div>
-              <div className="product-info">
-                <h3>Wooden Rabbit</h3>
-                <div className="product-rating">
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                </div>
-                <div className="product-price">
-                  <span className="current-price">$ 199</span>
-                  <span className="original-price">$ 249</span>
-                  <span className="discount">20% off</span>
-                </div>
-                <button className="add-to-cart-btn">
-                  <ShoppingCart size={16} />
-                  Add to Cart
-                </button>
-              </div>
+          {loadingProducts ? (
+            <div style={{ textAlign: 'center', padding: '60px 20px' }}>
+              <div style={{ fontSize: '48px', marginBottom: '20px' }}>⏳</div>
+              <p style={{ fontSize: '18px', color: '#666' }}>Loading products...</p>
             </div>
-
-            <div className="product-card">
-              <div className="product-badge">New</div>
-              <div className="product-image">
-                <img src="https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?w=250&h=200&fit=crop" alt="Colorful Building Blocks" />
-              </div>
-              <div className="product-info">
-                <h3>Building Blocks Set</h3>
-                <div className="product-rating">
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                </div>
-                <div className="product-price">
-                  <span className="current-price">$ 299</span>
-                  <span className="original-price">$ 399</span>
-                  <span className="discount">25% off</span>
-                </div>
-                <button className="add-to-cart-btn">
-                  <ShoppingCart size={16} />
-                  Add to Cart
-                </button>
-              </div>
+          ) : featuredProducts.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '60px 20px' }}>
+              <div style={{ fontSize: '48px', marginBottom: '20px' }}>📦</div>
+              <p style={{ fontSize: '18px', color: '#666' }}>No products available</p>
             </div>
-
-            <div className="product-card">
-              <div className="product-badge">New</div>
-              <div className="product-image">
-                <img src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=250&h=200&fit=crop" alt="Baby Soft Toy" />
-              </div>
-              <div className="product-info">
-                <h3>Soft Plush Bear</h3>
-                <div className="product-rating">
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
+          ) : (
+            <div className="products-grid">
+              {featuredProducts.slice(0, 12).map((product) => (
+                <div
+                  key={product.toy_id}
+                  className="product-card"
+                  onClick={() => navigate(`/products/${product.toy_id}`)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div className="product-badge">New</div>
+                  <div className="product-image">
+                    <img
+                      src={product.image_url || 'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?w=250&h=200&fit=crop'}
+                      alt={product.name}
+                      onError={(e) => {
+                        e.target.src = 'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?w=250&h=200&fit=crop';
+                      }}
+                    />
+                  </div>
+                  <div className="product-info">
+                    <h3>{product.name}</h3>
+                    <div className="product-rating">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          size={14}
+                          fill={i < Math.floor(product.rating || 4) ? "#FFD700" : "none"}
+                          color="#FFD700"
+                        />
+                      ))}
+                    </div>
+                    <div className="product-price">
+                      <span className="current-price">$ {product.price?.toFixed(2)}</span>
+                      {product.original_price && (
+                        <>
+                          <span className="original-price">$ {product.original_price.toFixed(2)}</span>
+                          <span className="discount">
+                            {Math.round(((product.original_price - product.price) / product.original_price) * 100)}% off
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <button
+                      className="add-to-cart-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/products/${product.toy_id}`);
+                      }}
+                    >
+                      <ShoppingCart size={16} />
+                      View Details
+                    </button>
+                  </div>
                 </div>
-                <div className="product-price">
-                  <span className="current-price">$ 149</span>
-                  <span className="original-price">$ 199</span>
-                  <span className="discount">25% off</span>
-                </div>
-                <button className="add-to-cart-btn">
-                  <ShoppingCart size={16} />
-                  Add to Cart
-                </button>
-              </div>
+              ))}
             </div>
-
-            <div className="product-card">
-              <div className="product-badge">New</div>
-              <div className="product-image">
-                <img src="https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?w=250&h=200&fit=crop" alt="Kids Scooter" />
-              </div>
-              <div className="product-info">
-                <h3>Kids Scooter</h3>
-                <div className="product-rating">
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                  <Star size={14} fill="#FFD700" color="#FFD700" />
-                </div>
-                <div className="product-price">
-                  <span className="current-price">$ 899</span>
-                  <span className="original-price">$ 1199</span>
-                  <span className="discount">25% off</span>
-                </div>
-                <button className="add-to-cart-btn">
-                  <ShoppingCart size={16} />
-                  Add to Cart
-                </button>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       </section>
 
@@ -381,7 +368,7 @@ const Landing = () => {
               <h3>Electronic Toys</h3>
               <p>Use code: <strong>TOY20</strong></p>
               <p className="offer-expiry">Expires Dec 31, 2025</p>
-              <button className="offer-btn" onClick={() => navigate('/promotions')}>
+              <button className="offer-btn" onClick={() => navigate('/deals')}>
                 View Deals <ChevronRight size={16} />
               </button>
             </div>
@@ -391,7 +378,7 @@ const Landing = () => {
               <h3>Orders Over $50</h3>
               <p>Use code: <strong>FREESHIP</strong></p>
               <p className="offer-expiry">Limited Time Only</p>
-              <button className="offer-btn" onClick={() => navigate('/promotions')}>
+              <button className="offer-btn" onClick={() => navigate('/deals')}>
                 View Deals <ChevronRight size={16} />
               </button>
             </div>
@@ -401,7 +388,7 @@ const Landing = () => {
               <h3>Board Games</h3>
               <p>Use code: <strong>GAME3</strong></p>
               <p className="offer-expiry">Expires Jan 15, 2026</p>
-              <button className="offer-btn" onClick={() => navigate('/promotions')}>
+              <button className="offer-btn" onClick={() => navigate('/deals')}>
                 View Deals <ChevronRight size={16} />
               </button>
             </div>
@@ -410,7 +397,7 @@ const Landing = () => {
           {/* View All Promotions Button */}
           <div style={{ textAlign: 'center', marginTop: '40px' }}>
             <button
-              onClick={() => navigate('/promotions')}
+              onClick={() => navigate('/deals')}
               style={{
                 background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
                 color: 'white',

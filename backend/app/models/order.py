@@ -17,6 +17,11 @@ class Order(db.Model):
     
     # Order Fields
     total_amount = db.Column(db.Numeric(10, 2), nullable=False)
+    subtotal = db.Column(db.Numeric(10, 2), nullable=True)
+    promo_discount = db.Column(db.Numeric(10, 2), default=0, nullable=True)
+    loyalty_discount = db.Column(db.Numeric(10, 2), default=0, nullable=True)
+    promo_code_used = db.Column(db.String(50), nullable=True)
+    loyalty_points_earned = db.Column(db.Integer, default=0, nullable=True)
     status = db.Column(db.Enum('pending', 'shipped', 'delivered'), default='pending', nullable=False, index=True)
     shipping_address = db.Column(db.Text, nullable=False)
     
@@ -34,7 +39,14 @@ class Order(db.Model):
         return {
             'order_id': self.order_id,
             'user_id': self.user_id,
+            'customer_name': self.user.name if self.user else 'Unknown',
+            'customer_email': self.user.email if self.user else 'Unknown',
             'total_amount': float(self.total_amount),
+            'subtotal': float(self.subtotal) if self.subtotal else 0,
+            'promo_discount': float(self.promo_discount) if self.promo_discount else 0,
+            'loyalty_discount': float(self.loyalty_discount) if self.loyalty_discount else 0,
+            'promo_code_used': self.promo_code_used,
+            'loyalty_points_earned': self.loyalty_points_earned or 0,
             'status': self.status,
             'shipping_address': self.shipping_address,
             'created_at': self.created_at.isoformat() if self.created_at else None,

@@ -4,6 +4,7 @@ Authentication Service - Business logic for user authentication
 from app import db, bcrypt
 from app.models.user import User
 from flask_jwt_extended import create_access_token
+from app.services.loyalty_service import LoyaltyService
 import re
 
 class AuthService:
@@ -73,6 +74,10 @@ class AuthService:
         try:
             db.session.add(new_user)
             db.session.commit()
+            
+            # Initialize loyalty account for new user
+            LoyaltyService.initialize_loyalty_account(new_user.user_id)
+            
             return new_user, "User registered successfully"
         except Exception as e:
             db.session.rollback()

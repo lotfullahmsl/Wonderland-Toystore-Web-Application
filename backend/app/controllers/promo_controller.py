@@ -41,7 +41,8 @@ class PromoController:
             discount_percentage=data['discount_percentage'],
             expiry_date=data['expiry_date'],
             max_uses=data.get('max_uses', 100),
-            category_id=data.get('category_id')
+            category_id=data.get('category_id'),
+            description=data.get('description')
         )
         
         if promo_code:
@@ -58,11 +59,10 @@ class PromoController:
             }), 400
     
     @staticmethod
-    @jwt_required()
     def get_all_promo_codes():
         """
         GET /api/promo-codes?include_expired=false
-        Get all promo codes
+        Get all promo codes (Public endpoint - no auth required)
         """
         include_expired = request.args.get('include_expired', 'false').lower() == 'true'
         promo_codes = PromoService.get_all_promo_codes(include_expired)

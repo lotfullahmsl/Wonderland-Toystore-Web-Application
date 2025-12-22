@@ -1,96 +1,40 @@
-import { Eye, Lock, Package, Search, Truck, X } from 'lucide-react';
+import { CheckCircle, DollarSign, Eye, Lock, Package, Search, ShoppingCart, TrendingUp, Truck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 
 const Orders = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { user, isAuthenticated, authLoading } = useAuth();
 
-    // Mock orders data with all database fields
-    const [orders, setOrders] = useState([
-        {
-            order_id: 1,
-            user_id: 5,
-            customer_name: 'John Doe',
-            customer_email: 'john@example.com',
-            total_amount: 299.99,
-            subtotal: 279.99,
-            promo_discount: 20.00,
-            loyalty_discount: 0,
-            promo_code_used: 'SAVE20',
-            loyalty_points_earned: 30,
-            status: 'pending',
-            shipping_address: '123 Main St, New York, NY 10001',
-            created_at: '2025-12-13T10:30:00',
-            items: [
-                { toy_name: 'LEGO Star Wars Set', quantity: 2, price_at_purchase: 89.99 },
-                { toy_name: 'Hot Wheels Track Set', quantity: 2, price_at_purchase: 49.99 }
-            ]
-        },
-        {
-            order_id: 2,
-            user_id: 8,
-            customer_name: 'Jane Smith',
-            customer_email: 'jane@example.com',
-            total_amount: 149.50,
-            subtotal: 149.50,
-            promo_discount: 0,
-            loyalty_discount: 0,
-            promo_code_used: null,
-            loyalty_points_earned: 15,
-            status: 'shipped',
-            shipping_address: '456 Oak Ave, Los Angeles, CA 90001',
-            created_at: '2025-12-13T09:15:00',
-            items: [
-                { toy_name: 'Barbie Dreamhouse', quantity: 1, price_at_purchase: 149.50 }
-            ]
-        },
-        {
-            order_id: 3,
-            user_id: 12,
-            customer_name: 'Bob Wilson',
-            customer_email: 'bob@example.com',
-            total_amount: 599.00,
-            subtotal: 649.00,
-            promo_discount: 50.00,
-            loyalty_discount: 0,
-            promo_code_used: 'HOLIDAY50',
-            loyalty_points_earned: 60,
-            status: 'delivered',
-            shipping_address: '789 Pine Rd, Chicago, IL 60601',
-            created_at: '2025-12-12T14:20:00',
-            items: [
-                { toy_name: 'LEGO City Police Station', quantity: 3, price_at_purchase: 129.99 },
-                { toy_name: 'Nerf Elite Blaster', quantity: 5, price_at_purchase: 34.99 }
-            ]
-        },
-        {
-            order_id: 4,
-            user_id: 15,
-            customer_name: 'Alice Brown',
-            customer_email: 'alice@example.com',
-            total_amount: 89.99,
-            subtotal: 89.99,
-            promo_discount: 0,
-            loyalty_discount: 0,
-            promo_code_used: null,
-            loyalty_points_earned: 9,
-            status: 'pending',
-            shipping_address: '321 Elm St, Houston, TX 77001',
-            created_at: '2025-12-12T11:45:00',
-            items: [
-                { toy_name: 'Teddy Bear Plush', quantity: 3, price_at_purchase: 24.99 }
-            ]
-        }
-    ]);
+    const [orders, setOrders] = useState([]);
 
 
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState('all');
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [showDetailsModal, setShowDetailsModal] = useState(false);
+
+    // Fetch orders from API
+    useEffect(() => {
+        if (isAuthenticated && user?.role === 'admin') {
+            fetchOrders();
+        }
+    }, [isAuthenticated, user]);
+
+    const fetchOrders = async () => {
+        try {
+            const response = await api.get('/orders/all');
+            if (response.data.success) {
+                setOrders(response.data.data || []);
+            }
+        } catch (error) {
+            console.error('Error fetching orders:', error);
+            alert('Failed to load orders');
+        }
+    };
 
     // Auth check
     useEffect(() => {
@@ -132,11 +76,21 @@ const Orders = () => {
     };
 
     // Update order status
-    const handleStatusUpdate = (orderId, newStatus) => {
-        setOrders(orders.map(order =>
-            order.order_id === orderId ? { ...order, status: newStatus } : order
-        ));
-        alert(`Order #${orderId} status updated to ${newStatus}`);
+    const handleStatusUpdate = async (orderId, newStatus) => {
+        try {
+            const response = await api.put(`/orders/${orderId}/status`, { status: newStatus });
+            if (response.data.success) {
+                setOrders(orders.map(order =>
+                    order.order_id === orderId ? { ...order, status: newStatus } : order
+                ));
+                alert(`Order #${orderId} status updated to ${newStatus}`);
+            } else {
+                alert(`Failed: ${response.data.message || 'Unknown error'}`);
+            }
+        } catch (error) {
+            console.error('Error updating order status:', error);
+            alert(`Failed to update order status: ${error.response?.data?.message || error.message}`);
+        }
     };
 
     // View order details
@@ -197,26 +151,178 @@ const Orders = () => {
                 </div>
 
                 {/* Stats Cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '30px' }}>
-                    <div style={{ background: 'linear-gradient(135deg, #3182CE, #63B3ED)', padding: '25px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(49, 130, 206, 0.3)' }}>
-                        <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '8px' }}>Total Orders</div>
-                        <div style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.total}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '30px' }}>
+                    {/* Total Orders */}
+                    <div style={{
+                        background: 'linear-gradient(135deg, #3182CE, #4299E1)',
+                        padding: '30px',
+                        borderRadius: '20px',
+                        color: 'white',
+                        boxShadow: '0 10px 30px rgba(49, 130, 206, 0.3)',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        overflow: 'hidden'
+                    }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-5px)';
+                            e.currentTarget.style.boxShadow = '0 15px 40px rgba(49, 130, 206, 0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 10px 30px rgba(49, 130, 206, 0.3)';
+                        }}>
+                        <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                            <div>
+                                <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Total Orders</p>
+                                <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.total}</h2>
+                            </div>
+                            <ShoppingCart size={36} style={{ opacity: 0.8 }} />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                            <TrendingUp size={16} />
+                            <span>All orders</span>
+                        </div>
                     </div>
-                    <div style={{ background: 'linear-gradient(135deg, #FF9800, #FFB74D)', padding: '25px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(255, 152, 0, 0.3)' }}>
-                        <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '8px' }}>Pending</div>
-                        <div style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.pending}</div>
+
+                    {/* Pending */}
+                    <div style={{
+                        background: 'linear-gradient(135deg, #FF9800, #FFB74D)',
+                        padding: '30px',
+                        borderRadius: '20px',
+                        color: 'white',
+                        boxShadow: '0 10px 30px rgba(255, 152, 0, 0.3)',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        overflow: 'hidden'
+                    }}
+                        onClick={() => setFilterStatus('pending')}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-5px)';
+                            e.currentTarget.style.boxShadow = '0 15px 40px rgba(255, 152, 0, 0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 10px 30px rgba(255, 152, 0, 0.3)';
+                        }}
+                        title="Click to filter pending orders">
+                        <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                            <div>
+                                <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Pending</p>
+                                <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.pending}</h2>
+                            </div>
+                            <Package size={36} style={{ opacity: 0.8 }} />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                            ⏱ <span>Awaiting processing</span>
+                        </div>
                     </div>
-                    <div style={{ background: 'linear-gradient(135deg, #2196F3, #64B5F6)', padding: '25px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(33, 150, 243, 0.3)' }}>
-                        <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '8px' }}>Shipped</div>
-                        <div style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.shipped}</div>
+
+                    {/* Shipped */}
+                    <div style={{
+                        background: 'linear-gradient(135deg, #2196F3, #64B5F6)',
+                        padding: '30px',
+                        borderRadius: '20px',
+                        color: 'white',
+                        boxShadow: '0 10px 30px rgba(33, 150, 243, 0.3)',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        overflow: 'hidden'
+                    }}
+                        onClick={() => setFilterStatus('shipped')}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-5px)';
+                            e.currentTarget.style.boxShadow = '0 15px 40px rgba(33, 150, 243, 0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 10px 30px rgba(33, 150, 243, 0.3)';
+                        }}
+                        title="Click to filter shipped orders">
+                        <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                            <div>
+                                <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Shipped</p>
+                                <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.shipped}</h2>
+                            </div>
+                            <Truck size={36} style={{ opacity: 0.8 }} />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                            → <span>In transit</span>
+                        </div>
                     </div>
-                    <div style={{ background: 'linear-gradient(135deg, #4CAF50, #81C784)', padding: '25px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(76, 175, 80, 0.3)' }}>
-                        <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '8px' }}>Delivered</div>
-                        <div style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.delivered}</div>
+
+                    {/* Delivered */}
+                    <div style={{
+                        background: 'linear-gradient(135deg, #4CAF50, #81C784)',
+                        padding: '30px',
+                        borderRadius: '20px',
+                        color: 'white',
+                        boxShadow: '0 10px 30px rgba(76, 175, 80, 0.3)',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        overflow: 'hidden'
+                    }}
+                        onClick={() => setFilterStatus('delivered')}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-5px)';
+                            e.currentTarget.style.boxShadow = '0 15px 40px rgba(76, 175, 80, 0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 10px 30px rgba(76, 175, 80, 0.3)';
+                        }}
+                        title="Click to filter delivered orders">
+                        <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                            <div>
+                                <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Delivered</p>
+                                <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.delivered}</h2>
+                            </div>
+                            <CheckCircle size={36} style={{ opacity: 0.8 }} />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                            ✓ <span>Completed</span>
+                        </div>
                     </div>
-                    <div style={{ background: 'linear-gradient(135deg, #38A169, #68D391)', padding: '25px', borderRadius: '20px', color: 'white', boxShadow: '0 5px 15px rgba(56, 161, 105, 0.3)' }}>
-                        <div style={{ fontSize: '14px', opacity: 0.9, marginBottom: '8px' }}>Total Revenue</div>
-                        <div style={{ fontSize: '32px', fontWeight: 'bold' }}>${stats.totalRevenue.toFixed(2)}</div>
+
+                    {/* Total Revenue */}
+                    <div style={{
+                        background: 'linear-gradient(135deg, #38A169, #48BB78)',
+                        padding: '30px',
+                        borderRadius: '20px',
+                        color: 'white',
+                        boxShadow: '0 10px 30px rgba(56, 161, 105, 0.3)',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        overflow: 'hidden'
+                    }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-5px)';
+                            e.currentTarget.style.boxShadow = '0 15px 40px rgba(56, 161, 105, 0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 10px 30px rgba(56, 161, 105, 0.3)';
+                        }}>
+                        <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                            <div>
+                                <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Total Revenue</p>
+                                <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>${stats.totalRevenue.toFixed(2)}</h2>
+                            </div>
+                            <DollarSign size={36} style={{ opacity: 0.8 }} />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                            <TrendingUp size={16} />
+                            <span>From all orders</span>
+                        </div>
                     </div>
                 </div>
 

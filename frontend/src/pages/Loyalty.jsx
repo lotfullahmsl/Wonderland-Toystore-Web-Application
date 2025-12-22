@@ -2,6 +2,7 @@ import { ChevronRight, Gift, ShoppingCart, Sparkles, Star, TrendingUp, Trophy, Z
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 
 const Loyalty = () => {
     const navigate = useNavigate();
@@ -25,28 +26,16 @@ const Loyalty = () => {
 
     const fetchLoyaltyData = async () => {
         try {
-            // Mock data for design
-            const mockLoyaltyData = {
-                loyalty_id: 1,
-                user_id: user?.user_id,
-                total_points: 1250,
-                points_earned: 1500,
-                points_redeemed: 250,
-                tier: 'Silver',
-                tier_updated_at: '2025-11-15',
-                created_at: '2025-01-01'
-            };
+            // Fetch loyalty account from API
+            const response = await api.get('/loyalty/points');
 
-            const mockHistory = [
-                { id: 1, type: 'earned', points: 50, description: 'Purchase Order #1234', date: '2025-12-10' },
-                { id: 2, type: 'earned', points: 100, description: 'Purchase Order #1235', date: '2025-12-08' },
-                { id: 3, type: 'redeemed', points: -50, description: 'Redeemed: Teddy Bear', date: '2025-12-05' },
-                { id: 4, type: 'earned', points: 75, description: 'Purchase Order #1230', date: '2025-12-01' },
-                { id: 5, type: 'earned', points: 200, description: 'Bonus Points - New Member', date: '2025-11-20' }
-            ];
+            if (response.data.success) {
+                setLoyaltyData(response.data.data);
+            }
 
-            setLoyaltyData(mockLoyaltyData);
-            setPointsHistory(mockHistory);
+            // TODO: Fetch points history when endpoint is available
+            // For now, show empty history
+            setPointsHistory([]);
 
             // Uncomment to use real API
             // const response = await loyaltyAPI.getPoints();
@@ -164,6 +153,27 @@ const Loyalty = () => {
                         margin: '0 auto 20px'
                     }} />
                     <p style={{ fontSize: '18px', color: '#4A5568' }}>Loading loyalty data...</p>
+                    <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+                </div>
+            </div>
+        );
+    }
+
+    // Show loading state while fetching data
+    if (loading || !loyaltyData) {
+        return (
+            <div style={{ fontFamily: 'Fredoka, sans-serif', minHeight: '100vh', background: '#FFF9F0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ textAlign: 'center' }}>
+                    <div style={{
+                        width: '60px',
+                        height: '60px',
+                        border: '6px solid #FFE5E5',
+                        borderTop: '6px solid #E53E3E',
+                        borderRadius: '50%',
+                        animation: 'spin 1s linear infinite',
+                        margin: '0 auto 20px'
+                    }} />
+                    <p style={{ fontSize: '18px', color: '#4A5568' }}>Loading your loyalty rewards...</p>
                     <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
                 </div>
             </div>

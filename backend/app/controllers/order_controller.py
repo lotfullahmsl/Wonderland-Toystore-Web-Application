@@ -27,8 +27,22 @@ class OrderController:
             }), 400
         
         shipping_address = data['shipping_address']
+        total_amount = data.get('total_amount')
+        promo_code_used = data.get('promo_code_used')
+        subtotal = data.get('subtotal')
+        promo_discount = data.get('promo_discount')
+        loyalty_discount = data.get('loyalty_discount')
         
-        order, message = OrderService.process_checkout(user_id, shipping_address)
+        # Pass complete order data to service
+        order, message = OrderService.process_checkout(
+            user_id, 
+            shipping_address, 
+            total_amount, 
+            promo_code_used,
+            subtotal,
+            promo_discount,
+            loyalty_discount
+        )
         
         if order:
             return jsonify({

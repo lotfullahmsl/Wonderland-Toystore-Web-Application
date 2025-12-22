@@ -1,15 +1,27 @@
 import { Mail } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { authAPI } from '../services/api';
 
 const ForgotPassword = () => {
     const [email, setEmail] = useState('');
     const [submitted, setSubmitted] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        // Simulate sending reset email
-        setSubmitted(true);
+        setError('');
+        setLoading(true);
+
+        try {
+            await authAPI.forgotPassword(email);
+            setSubmitted(true);
+        } catch (err) {
+            setError(err.response?.data?.message || 'Failed to send reset email. Please try again.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -55,6 +67,12 @@ const ForgotPassword = () => {
 
                 {!submitted ? (
                     <form onSubmit={handleSubmit}>
+                        {error && (
+                            <div style={{ background: 'rgba(229, 62, 62, 0.1)', border: '2px solid #E53E3E', color: '#C53030', padding: '12px 16px', borderRadius: '15px', marginBottom: '20px', fontSize: '14px', fontWeight: '600' }}>
+                                {error}
+                            </div>
+                        )}
+
                         <div style={{ marginBottom: '25px' }}>
                             <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#333', marginBottom: '10px' }}>
                                 Email Address
@@ -81,30 +99,33 @@ const ForgotPassword = () => {
 
                         <button
                             type="submit"
+                            disabled={loading}
                             style={{
                                 width: '100%',
                                 padding: '15px',
                                 fontSize: '18px',
                                 fontWeight: 'bold',
                                 color: 'white',
-                                background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
+                                background: loading ? '#ccc' : 'linear-gradient(135deg, #E53E3E, #FF6B47)',
                                 border: 'none',
                                 borderRadius: '15px',
-                                cursor: 'pointer',
+                                cursor: loading ? 'not-allowed' : 'pointer',
                                 transition: 'transform 0.2s, box-shadow 0.2s',
                                 boxShadow: '0 5px 15px rgba(229, 62, 62, 0.3)',
                                 marginBottom: '20px'
                             }}
                             onMouseEnter={(e) => {
-                                e.target.style.transform = 'translateY(-2px)';
-                                e.target.style.boxShadow = '0 8px 20px rgba(229, 62, 62, 0.4)';
+                                if (!loading) {
+                                    e.target.style.transform = 'translateY(-2px)';
+                                    e.target.style.boxShadow = '0 8px 20px rgba(229, 62, 62, 0.4)';
+                                }
                             }}
                             onMouseLeave={(e) => {
                                 e.target.style.transform = 'translateY(0)';
                                 e.target.style.boxShadow = '0 5px 15px rgba(229, 62, 62, 0.3)';
                             }}
                         >
-                            Send Reset Link
+                            {loading ? 'Sending...' : 'Send Reset Link'}
                         </button>
                     </form>
                 ) : (

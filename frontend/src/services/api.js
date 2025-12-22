@@ -24,10 +24,25 @@ export const authAPI = {
     login: (data) => api.post('/auth/login', data),
     logout: () => api.post('/auth/logout'),
     getMe: () => api.get('/auth/me'),
+    updateProfile: (data) => api.put('/auth/profile', data),
+    changePassword: (data) => api.post('/auth/change-password', data),
     forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+    resetPassword: (data) => api.post('/auth/reset-password', data),
 };
 
-// Inventory APIs
+// Product APIs (Customer-facing)
+export const productAPI = {
+    getAll: (params) => api.get('/products', { params }),
+    getById: (id) => api.get(`/products/${id}`),
+    getFeatured: (limit = 12) => api.get('/products', { params: { featured: true, limit } }),
+};
+
+// Category APIs
+export const categoryAPI = {
+    getAll: () => api.get('/categories'),
+};
+
+// Inventory APIs (Admin-only)
 export const inventoryAPI = {
     getAll: () => api.get('/inventory'),
     getById: (id) => api.get(`/inventory/${id}`),
@@ -45,6 +60,7 @@ export const cartAPI = {
     addItem: (data) => api.post('/cart/add', data),
     updateItem: (id, data) => api.put(`/cart/${id}`, data),
     removeItem: (id) => api.delete(`/cart/${id}`),
+    clearCart: () => api.delete('/cart/clear'),
 };
 
 // Order APIs
@@ -52,6 +68,7 @@ export const orderAPI = {
     getOrders: () => api.get('/orders'),
     getById: (id) => api.get(`/orders/${id}`),
     createOrder: (data) => api.post('/orders', data),
+    checkout: (data) => api.post('/orders/checkout', data),
     updateStatus: (id, status) => api.put(`/orders/${id}/status`, { status }),
 };
 

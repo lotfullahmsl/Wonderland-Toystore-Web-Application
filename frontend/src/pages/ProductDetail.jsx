@@ -1,26 +1,123 @@
 import { ChevronRight, Heart, Minus, Plus, Share2, ShoppingCart, Star, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import api from '../services/api';
 
 const ProductDetail = () => {
     const { id } = useParams();
     const navigate = useNavigate();
     const { addToCart } = useCart();
+    const { user } = useAuth();
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
     const [selectedImage, setSelectedImage] = useState(0);
     const [quantity, setQuantity] = useState(1);
     const [activeTab, setActiveTab] = useState('description');
     const [isWishlisted, setIsWishlisted] = useState(false);
 
+    // Reviews state
+    const [reviews, setReviews] = useState([]);
+    const [reviewsLoading, setReviewsLoading] = useState(false);
+    const [showReviewModal, setShowReviewModal] = useState(false);
+    const [newReview, setNewReview] = useState({ rating: 5, comment: '' });
+
     useEffect(() => {
+        window.scrollTo(0, 0); // Scroll to top when page loads
         fetchProduct();
+        fetchReviews();
     }, [id]);
 
     const fetchProduct = async () => {
+        setLoading(true);
+        setError('');
         try {
-            // Mock product data for design
+            const response = await api.get(`/products/${id}`);
+            const productData = response.data.product;
+
+            // Format product data for display
+            const formattedProduct = {
+                ...productData,
+                images: productData.image_url ? [productData.image_url] : [],
+                features: productData.attributes?.features || [],
+                specifications: productData.attributes || {}
+            };
+
+            setProduct(formattedProduct);
+        } catch (err) {
+            console.error('Failed to fetch product:', err);
+            setError('Product not found');
+            // Redirect to products page after 2 seconds
+            setTimeout(() => navigate('/products'), 2000);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fetchReviews = async () => {
+        setReviewsLoading(true);
+        try {
+            const response = await api.get(`/reviews/toy/${id}`);
+            setReviews(response.data.reviews || []);
+        } catch (err) {
+            console.error('Failed to fetch reviews:', err);
+            setReviews([]);
+        } finally {
+            setReviewsLoading(false);
+        }
+    };
+
+    const handleSubmitReview = async () => {
+        if (!user) {
+            alert('Please login to write a review');
+            navigate('/login');
+            return;
+        }
+
+        if (!newReview.comment.trim()) {
+            alert('Please write a comment');
+            return;
+        }
+
+        try {
+            await api.post('/reviews', {
+                toy_id: parseInt(id),
+                rating: newReview.rating,
+                comment: newReview.comment
+            });
+
+            alert('Review submitted successfully!');
+            setShowReviewModal(false);
+            setNewReview({ rating: 5, comment: '' });
+            fetchReviews();
+            fetchProduct(); // Refresh to get updated rating
+        } catch (err) {
+            console.error('Failed to submit review:', err);
+            alert(err.response?.data?.message || 'Failed to submit review');
+        }
+    };
+
+    const handleMarkHelpful = async (reviewId) => {
+        if (!user) {
+            alert('Please login to mark reviews as helpful');
+            return;
+        }
+
+        try {
+            await api.post(`/reviews/${reviewId}/helpful`);
+            fetchReviews(); // Refresh reviews
+        } catch (err) {
+            console.error('Failed to mark helpful:', err);
+            alert(err.response?.data?.message || 'Failed to mark as helpful');
+        }
+    };
+
+    // Remove all mock product data below
+    const oldFetchProduct = async () => {
+        try {
+            // REMOVED: Mock product data
             const mockProduct = {
                 toy_id: id,
                 name: 'Teddy Bear Plush Toy',
@@ -82,16 +179,9 @@ const ProductDetail = () => {
                     }
                 ]
             };
-
-            setProduct(mockProduct);
-
-            // Uncomment to use real API
-            // const response = await inventoryAPI.getById(id);
-            // setProduct(response.data.data);
+            // This mock data is no longer used
         } catch (error) {
-            console.error('Error fetching product:', error);
-        } finally {
-            setLoading(false);
+            console.error('Old mock function - not used');
         }
     };
 
@@ -103,6 +193,13 @@ const ProductDetail = () => {
     };
 
     const handleAddToCart = async () => {
+        console.log('Adding to cart:', { product, quantity });
+
+        if (!product || !product.toy_id) {
+            alert('Product information is missing. Please try again.');
+            return;
+        }
+
         const success = await addToCart(product, quantity);
         if (success) {
             alert(`Added ${quantity} ${product.name} to cart!`);
@@ -256,14 +353,14 @@ const ProductDetail = () => {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                                 {[...Array(5)].map((_, i) => (
-                                    <Star key={i} size={20} fill={i < Math.floor(product.rating) ? '#FFD93D' : 'none'} color="#FFD93D" />
+                                    <Star key={i} size={20} fill={i < Math.floor(product.average_rating || 0) ? '#FFD93D' : 'none'} color="#FFD93D" />
                                 ))}
                             </div>
                             <span style={{ fontSize: '18px', fontWeight: '600', color: '#2D3748' }}>
-                                {product.rating}
+                                {product.average_rating ? product.average_rating.toFixed(1) : '0.0'}
                             </span>
                             <span style={{ fontSize: '16px', color: '#718096' }}>
-                                ({product.reviews} reviews)
+                                ({product.review_count || 0} reviews)
                             </span>
                         </div>
 
@@ -658,77 +755,108 @@ const ProductDetail = () => {
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                                             {[...Array(5)].map((_, i) => (
-                                                <Star key={i} size={24} fill={i < Math.floor(product.rating) ? '#FFD93D' : 'none'} color="#FFD93D" />
+                                                <Star key={i} size={24} fill={i < Math.floor(product.average_rating || 0) ? '#FFD93D' : 'none'} color="#FFD93D" />
                                             ))}
                                         </div>
                                         <span style={{ fontSize: '20px', fontWeight: 'bold', color: '#2D3748' }}>
-                                            {product.rating} out of 5
+                                            {product.average_rating ? product.average_rating.toFixed(1) : '0.0'} out of 5
                                         </span>
                                         <span style={{ fontSize: '16px', color: '#718096' }}>
-                                            ({product.reviews} reviews)
+                                            ({product.review_count || 0} reviews)
                                         </span>
                                     </div>
                                 </div>
-                                <button style={{
-                                    background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
-                                    color: 'white',
-                                    border: 'none',
-                                    padding: '14px 28px',
-                                    borderRadius: '50px',
-                                    fontSize: '16px',
-                                    fontWeight: 'bold',
-                                    cursor: 'pointer',
-                                    boxShadow: '0 4px 0px #C53030'
-                                }}>
+                                <button
+                                    onClick={() => setShowReviewModal(true)}
+                                    style={{
+                                        background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
+                                        color: 'white',
+                                        border: 'none',
+                                        padding: '14px 28px',
+                                        borderRadius: '50px',
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        cursor: 'pointer',
+                                        boxShadow: '0 4px 0px #C53030'
+                                    }}
+                                >
                                     Write a Review
                                 </button>
                             </div>
 
                             {/* Reviews List */}
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                                {product.reviews_list.map((review) => (
-                                    <div key={review.id} style={{
-                                        background: '#FFF9F0',
-                                        borderRadius: '20px',
-                                        padding: '24px',
-                                        border: '2px solid #FFE5E5'
-                                    }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '12px' }}>
-                                            <div>
-                                                <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#2D3748', marginBottom: '8px' }}>
-                                                    {review.user}
+                            {reviewsLoading ? (
+                                <div style={{ textAlign: 'center', padding: '40px' }}>
+                                    <p style={{ color: '#718096' }}>Loading reviews...</p>
+                                </div>
+                            ) : reviews.length === 0 ? (
+                                <div style={{ textAlign: 'center', padding: '40px' }}>
+                                    <p style={{ fontSize: '18px', color: '#718096', marginBottom: '16px' }}>No reviews yet</p>
+                                    <p style={{ fontSize: '14px', color: '#A0AEC0' }}>Be the first to review this product!</p>
+                                </div>
+                            ) : (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                                    {reviews.map((review) => (
+                                        <div key={review.review_id} style={{
+                                            background: '#FFF9F0',
+                                            borderRadius: '20px',
+                                            padding: '24px',
+                                            border: '2px solid #FFE5E5'
+                                        }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '12px' }}>
+                                                <div>
+                                                    <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#2D3748', marginBottom: '8px' }}>
+                                                        {review.user_name}
+                                                        {review.verified_purchase && (
+                                                            <span style={{
+                                                                marginLeft: '8px',
+                                                                fontSize: '12px',
+                                                                background: '#48BB78',
+                                                                color: 'white',
+                                                                padding: '4px 8px',
+                                                                borderRadius: '50px'
+                                                            }}>
+                                                                ✓ Verified Purchase
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                        {[...Array(5)].map((_, i) => (
+                                                            <Star key={i} size={16} fill={i < review.rating ? '#FFD93D' : 'none'} color="#FFD93D" />
+                                                        ))}
+                                                    </div>
                                                 </div>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                    {[...Array(5)].map((_, i) => (
-                                                        <Star key={i} size={16} fill={i < review.rating ? '#FFD93D' : 'none'} color="#FFD93D" />
-                                                    ))}
-                                                </div>
+                                                <span style={{ fontSize: '14px', color: '#718096' }}>
+                                                    {new Date(review.created_at).toLocaleDateString()}
+                                                </span>
                                             </div>
-                                            <span style={{ fontSize: '14px', color: '#718096' }}>{review.date}</span>
+                                            <p style={{ fontSize: '16px', color: '#4A5568', lineHeight: '1.7', marginBottom: '16px' }}>
+                                                {review.comment}
+                                            </p>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                <button
+                                                    onClick={() => handleMarkHelpful(review.review_id)}
+                                                    style={{
+                                                        background: 'white',
+                                                        border: '2px solid #E2E8F0',
+                                                        borderRadius: '50px',
+                                                        padding: '8px 16px',
+                                                        fontSize: '14px',
+                                                        fontWeight: '600',
+                                                        color: '#4A5568',
+                                                        cursor: 'pointer',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '6px'
+                                                    }}
+                                                >
+                                                    👍 Helpful ({review.helpful_count || 0})
+                                                </button>
+                                            </div>
                                         </div>
-                                        <p style={{ fontSize: '16px', color: '#4A5568', lineHeight: '1.7', marginBottom: '16px' }}>
-                                            {review.comment}
-                                        </p>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                            <button style={{
-                                                background: 'white',
-                                                border: '2px solid #E2E8F0',
-                                                borderRadius: '50px',
-                                                padding: '8px 16px',
-                                                fontSize: '14px',
-                                                fontWeight: '600',
-                                                color: '#4A5568',
-                                                cursor: 'pointer',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '6px'
-                                            }}>
-                                                👍 Helpful ({review.helpful})
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
@@ -776,6 +904,139 @@ const ProductDetail = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Review Modal */}
+            {showReviewModal && (
+                <div style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'rgba(0,0,0,0.5)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 1000,
+                    fontFamily: 'Fredoka, sans-serif'
+                }}>
+                    <div style={{
+                        background: 'white',
+                        borderRadius: '25px',
+                        padding: '40px',
+                        maxWidth: '600px',
+                        width: '90%',
+                        maxHeight: '90vh',
+                        overflow: 'auto',
+                        position: 'relative'
+                    }}>
+                        <button
+                            onClick={() => setShowReviewModal(false)}
+                            style={{
+                                position: 'absolute',
+                                top: '20px',
+                                right: '20px',
+                                background: 'none',
+                                border: 'none',
+                                cursor: 'pointer',
+                                padding: '8px',
+                                fontSize: '24px',
+                                lineHeight: '1',
+                                color: '#4A5568'
+                            }}
+                        >
+                            ✕
+                        </button>
+
+                        <h2 style={{ fontSize: '28px', fontWeight: 'bold', color: '#2D3748', marginBottom: '24px' }}>
+                            Write a Review
+                        </h2>
+
+                        <div style={{ marginBottom: '24px' }}>
+                            <label style={{ fontSize: '16px', fontWeight: '600', color: '#2D3748', marginBottom: '12px', display: 'block' }}>
+                                Rating
+                            </label>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                    <button
+                                        key={star}
+                                        onClick={() => setNewReview({ ...newReview, rating: star })}
+                                        style={{
+                                            background: 'none',
+                                            border: 'none',
+                                            cursor: 'pointer',
+                                            padding: '4px'
+                                        }}
+                                    >
+                                        <Star
+                                            size={32}
+                                            fill={star <= newReview.rating ? '#FFD93D' : 'none'}
+                                            color="#FFD93D"
+                                        />
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div style={{ marginBottom: '24px' }}>
+                            <label style={{ fontSize: '16px', fontWeight: '600', color: '#2D3748', marginBottom: '12px', display: 'block' }}>
+                                Your Review
+                            </label>
+                            <textarea
+                                value={newReview.comment}
+                                onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
+                                placeholder="Share your experience with this product..."
+                                style={{
+                                    width: '100%',
+                                    minHeight: '150px',
+                                    padding: '16px',
+                                    border: '2px solid #E2E8F0',
+                                    borderRadius: '15px',
+                                    fontSize: '16px',
+                                    fontFamily: 'Fredoka, sans-serif',
+                                    resize: 'vertical'
+                                }}
+                            />
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '12px' }}>
+                            <button
+                                onClick={handleSubmitReview}
+                                style={{
+                                    flex: 1,
+                                    background: 'linear-gradient(135deg, #E53E3E, #FF6B47)',
+                                    color: 'white',
+                                    border: 'none',
+                                    padding: '16px 32px',
+                                    borderRadius: '50px',
+                                    fontSize: '16px',
+                                    fontWeight: 'bold',
+                                    cursor: 'pointer',
+                                    boxShadow: '0 4px 0px #C53030'
+                                }}
+                            >
+                                Submit Review
+                            </button>
+                            <button
+                                onClick={() => setShowReviewModal(false)}
+                                style={{
+                                    flex: 1,
+                                    background: 'white',
+                                    color: '#4A5568',
+                                    border: '2px solid #E2E8F0',
+                                    padding: '16px 32px',
+                                    borderRadius: '50px',
+                                    fontSize: '16px',
+                                    fontWeight: 'bold',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

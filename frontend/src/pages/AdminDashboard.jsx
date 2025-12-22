@@ -1,7 +1,8 @@
-import { AlertTriangle, BarChart3, DollarSign, Package, ShoppingCart, TrendingUp } from 'lucide-react';
+import { BarChart3, DollarSign, Lock, Package, ShoppingCart, TrendingUp, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 
 const AdminDashboard = () => {
     const navigate = useNavigate();
@@ -20,35 +21,77 @@ const AdminDashboard = () => {
             }
         }
     }, [isAuthenticated, user, authLoading, navigate, location]);
+    const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState({
-        totalToys: 245,
-        totalOrders: 1834,
-        totalRevenue: 45678.90,
-        lowStockItems: 12,
-        totalCustomers: 892,
-        pendingOrders: 23
+        totalToys: 0,
+        totalOrders: 0,
+        totalRevenue: 0,
+        lowStockItems: 0,
+        totalCustomers: 0,
+        pendingOrders: 0,
+        todaySales: 0,
+        weekRevenue: 0,
+        monthRevenue: 0
     });
 
-    const [recentOrders, setRecentOrders] = useState([
-        { id: 'ORD-1234', customer: 'John Doe', total: 299.99, status: 'pending', date: '2025-12-13' },
-        { id: 'ORD-1233', customer: 'Jane Smith', total: 149.50, status: 'shipped', date: '2025-12-13' },
-        { id: 'ORD-1232', customer: 'Bob Wilson', total: 599.00, status: 'delivered', date: '2025-12-12' },
-        { id: 'ORD-1231', customer: 'Alice Brown', total: 89.99, status: 'pending', date: '2025-12-12' },
-        { id: 'ORD-1230', customer: 'Charlie Davis', total: 449.99, status: 'shipped', date: '2025-12-11' }
-    ]);
+    const [recentOrders, setRecentOrders] = useState([]);
+    const [lowStockItems, setLowStockItems] = useState([]);
+    const [topSellingToys, setTopSellingToys] = useState([]);
 
-    const [lowStockItems, setLowStockItems] = useState([
-        { id: 1, name: 'LEGO Star Wars Set', stock: 5, category: 'Building Toys' },
-        { id: 2, name: 'Barbie Dreamhouse', stock: 3, category: 'Dolls' },
-        { id: 3, name: 'Hot Wheels Track Set', stock: 7, category: 'Vehicles' },
-        { id: 4, name: 'Nerf Elite Blaster', stock: 4, category: 'Action Toys' }
-    ]);
+    // Fetch dashboard data
+    useEffect(() => {
+        if (isAuthenticated && user?.role === 'admin') {
+            fetchDashboardData();
+        }
+    }, [isAuthenticated, user]);
 
-    const [topSellingToys, setTopSellingToys] = useState([
-        { name: 'LEGO City Police Station', sales: 156, revenue: 7800 },
-        { name: 'Barbie Fashion Doll', sales: 143, revenue: 4290 },
-        { name: 'Hot Wheels 20-Pack', sales: 128, revenue: 2560 }
-    ]);
+    const fetchDashboardData = async () => {
+        setLoading(true);
+        try {
+            // Fetch all dashboard data in parallel
+            const [statsRes, ordersRes, lowStockRes, topProductsRes] = await Promise.all([
+                api.get('/analytics/dashboard'),
+                api.get('/analytics/recent-orders?limit=5'),
+                api.get('/analytics/low-stock'),
+                api.get('/analytics/top-products?limit=5')
+            ]);
+
+            // Update stats
+            if (statsRes.data.success) {
+                const data = statsRes.data.data;
+                setStats({
+                    totalToys: data.total_products,
+                    totalOrders: data.total_orders,
+                    totalRevenue: data.total_revenue,
+                    lowStockItems: data.low_stock,
+                    totalCustomers: data.total_customers,
+                    pendingOrders: data.pending_orders,
+                    todaySales: data.today_sales,
+                    weekRevenue: data.week_revenue,
+                    monthRevenue: data.month_revenue
+                });
+            }
+
+            // Update recent orders
+            if (ordersRes.data.success) {
+                setRecentOrders(ordersRes.data.data);
+            }
+
+            // Update low stock items
+            if (lowStockRes.data.success) {
+                setLowStockItems(lowStockRes.data.data);
+            }
+
+            // Update top selling toys
+            if (topProductsRes.data.success) {
+                setTopSellingToys(topProductsRes.data.data);
+            }
+        } catch (error) {
+            console.error('Error fetching dashboard data:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const getStatusColor = (status) => {
         switch (status) {
@@ -146,77 +189,171 @@ const AdminDashboard = () => {
                         padding: '30px',
                         borderRadius: '20px',
                         color: 'white',
-                        boxShadow: '0 8px 20px rgba(229, 62, 62, 0.3)',
-                        transition: 'transform 0.3s'
+                        boxShadow: '0 10px 30px rgba(229, 62, 62, 0.3)',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        overflow: 'hidden'
                     }}
-                        onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-5px)'}
-                        onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '15px' }}>
-                            <Package size={32} />
-                            <span style={{ fontSize: '14px', opacity: 0.9 }}>Total Inventory</span>
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-5px)';
+                            e.currentTarget.style.boxShadow = '0 15px 40px rgba(229, 62, 62, 0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 10px 30px rgba(229, 62, 62, 0.3)';
+                        }}
+                        onClick={() => navigate('/admin/inventory')}
+                        title="Click to view inventory">
+                        <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                            <div>
+                                <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Total Inventory</p>
+                                <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.totalToys}</h2>
+                            </div>
+                            <Package size={40} style={{ opacity: 0.8 }} />
                         </div>
-                        <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '5px' }}>{stats.totalToys}</div>
-                        <div style={{ fontSize: '14px', opacity: 0.9 }}>Toys in stock</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                            <TrendingUp size={16} />
+                            <span>Toys in stock</span>
+                        </div>
+                        <div style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px solid rgba(255,255,255,0.3)', fontSize: '12px', opacity: 0.9 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                                <span>Low Stock:</span>
+                                <span style={{ fontWeight: 'bold', color: '#FFF3CD' }}>{stats.lowStockItems} items</span>
+                            </div>
+                        </div>
                     </div>
 
                     {/* Total Orders */}
                     <div style={{
-                        background: 'linear-gradient(135deg, #3182CE, #63B3ED)',
+                        background: 'linear-gradient(135deg, #38A169, #48BB78)',
                         padding: '30px',
                         borderRadius: '20px',
                         color: 'white',
-                        boxShadow: '0 8px 20px rgba(49, 130, 206, 0.3)',
-                        transition: 'transform 0.3s'
+                        boxShadow: '0 10px 30px rgba(56, 161, 105, 0.3)',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        overflow: 'hidden'
                     }}
-                        onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-5px)'}
-                        onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '15px' }}>
-                            <ShoppingCart size={32} />
-                            <span style={{ fontSize: '14px', opacity: 0.9 }}>Total Orders</span>
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-5px)';
+                            e.currentTarget.style.boxShadow = '0 15px 40px rgba(56, 161, 105, 0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 10px 30px rgba(56, 161, 105, 0.3)';
+                        }}
+                        onClick={() => navigate('/admin/orders')}
+                        title="Click to view orders">
+                        <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                            <div>
+                                <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Total Orders</p>
+                                <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.totalOrders}</h2>
+                            </div>
+                            <ShoppingCart size={40} style={{ opacity: 0.8 }} />
                         </div>
-                        <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '5px' }}>{stats.totalOrders}</div>
-                        <div style={{ fontSize: '14px', opacity: 0.9 }}>{stats.pendingOrders} pending</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                            <TrendingUp size={16} />
+                            <span>Completed orders</span>
+                        </div>
+                        <div style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px solid rgba(255,255,255,0.3)', fontSize: '12px', opacity: 0.9 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                <span>Pending:</span>
+                                <span style={{ fontWeight: 'bold' }}>{stats.pendingOrders} orders</span>
+                            </div>
+                        </div>
                     </div>
-
 
                     {/* Total Revenue */}
                     <div style={{
-                        background: 'linear-gradient(135deg, #38A169, #68D391)',
+                        background: 'linear-gradient(135deg, #3182CE, #4299E1)',
                         padding: '30px',
                         borderRadius: '20px',
                         color: 'white',
-                        boxShadow: '0 8px 20px rgba(56, 161, 105, 0.3)',
-                        transition: 'transform 0.3s'
+                        boxShadow: '0 10px 30px rgba(49, 130, 206, 0.3)',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        overflow: 'hidden'
                     }}
-                        onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-5px)'}
-                        onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '15px' }}>
-                            <DollarSign size={32} />
-                            <span style={{ fontSize: '14px', opacity: 0.9 }}>Total Revenue</span>
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-5px)';
+                            e.currentTarget.style.boxShadow = '0 15px 40px rgba(49, 130, 206, 0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 10px 30px rgba(49, 130, 206, 0.3)';
+                        }}
+                        onClick={() => navigate('/admin/analytics')}
+                        title="Click to view analytics">
+                        <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                            <div>
+                                <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Total Revenue</p>
+                                <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>${stats.totalRevenue.toFixed(2)}</h2>
+                            </div>
+                            <DollarSign size={40} style={{ opacity: 0.8 }} />
                         </div>
-                        <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '5px' }}>${stats.totalRevenue.toLocaleString()}</div>
-                        <div style={{ fontSize: '14px', opacity: 0.9 }}>All time sales</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                            <TrendingUp size={16} />
+                            <span>All time earnings</span>
+                        </div>
+                        <div style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px solid rgba(255,255,255,0.3)', fontSize: '12px', opacity: 0.9 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                                <span>This Week:</span>
+                                <span style={{ fontWeight: 'bold' }}>${stats.weekRevenue?.toFixed(2) || '0.00'}</span>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                <span>This Month:</span>
+                                <span style={{ fontWeight: 'bold' }}>${stats.monthRevenue?.toFixed(2) || '0.00'}</span>
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Low Stock Alert */}
+                    {/* Total Customers */}
                     <div style={{
-                        background: 'linear-gradient(135deg, #DD6B20, #F6AD55)',
+                        background: 'linear-gradient(135deg, #805AD5, #9F7AEA)',
                         padding: '30px',
                         borderRadius: '20px',
                         color: 'white',
-                        boxShadow: '0 8px 20px rgba(221, 107, 32, 0.3)',
-                        transition: 'transform 0.3s',
-                        cursor: 'pointer'
+                        boxShadow: '0 10px 30px rgba(128, 90, 213, 0.3)',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        overflow: 'hidden'
                     }}
-                        onClick={() => navigate('/admin/inventory')}
-                        onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-5px)'}
-                        onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '15px' }}>
-                            <AlertTriangle size={32} />
-                            <span style={{ fontSize: '14px', opacity: 0.9 }}>Low Stock Alert</span>
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-5px)';
+                            e.currentTarget.style.boxShadow = '0 15px 40px rgba(128, 90, 213, 0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 10px 30px rgba(128, 90, 213, 0.3)';
+                        }}
+                        title="Customer insights">
+                        <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '100px', height: '100px', background: 'rgba(255,255,255,0.1)', borderRadius: '50%' }}></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                            <div>
+                                <p style={{ fontSize: '14px', opacity: 0.9, marginBottom: '5px' }}>Total Customers</p>
+                                <h2 style={{ fontSize: '32px', fontWeight: 'bold' }}>{stats.totalCustomers}</h2>
+                            </div>
+                            <Users size={40} style={{ opacity: 0.8 }} />
                         </div>
-                        <div style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '5px' }}>{stats.lowStockItems}</div>
-                        <div style={{ fontSize: '14px', opacity: 0.9 }}>Items need restock</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '14px', position: 'relative', zIndex: 1 }}>
+                            <Users size={16} />
+                            <span>Registered users</span>
+                        </div>
+                        <div style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px solid rgba(255,255,255,0.3)', fontSize: '12px', opacity: 0.9 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                <span>Avg. Order Value:</span>
+                                <span style={{ fontWeight: 'bold' }}>
+                                    ${stats.totalOrders > 0 ? (stats.totalRevenue / stats.totalOrders).toFixed(2) : '0.00'}
+                                </span>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -252,8 +389,12 @@ const AdminDashboard = () => {
 
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                            {recentOrders.map((order) => (
-                                <div key={order.id} style={{
+                            {recentOrders.length === 0 ? (
+                                <div style={{ textAlign: 'center', padding: '20px', color: '#666' }}>
+                                    No recent orders
+                                </div>
+                            ) : recentOrders.map((order) => (
+                                <div key={order.order_id} style={{
                                     padding: '15px',
                                     background: '#FFF9F0',
                                     borderRadius: '12px',
@@ -273,15 +414,15 @@ const AdminDashboard = () => {
                                     }}>
                                     <div>
                                         <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#333', marginBottom: '4px' }}>
-                                            {order.id}
+                                            Order #{order.order_id}
                                         </div>
                                         <div style={{ fontSize: '14px', color: '#666' }}>
-                                            {order.customer} • {order.date}
+                                            {order.user_name || 'Customer'} • {new Date(order.created_at).toLocaleDateString()}
                                         </div>
                                     </div>
                                     <div style={{ textAlign: 'right' }}>
                                         <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#E53E3E', marginBottom: '4px' }}>
-                                            ${order.total.toFixed(2)}
+                                            ${parseFloat(order.total_amount).toFixed(2)}
                                         </div>
                                         <span style={{
                                             padding: '4px 10px',
@@ -289,7 +430,8 @@ const AdminDashboard = () => {
                                             fontWeight: 'bold',
                                             color: 'white',
                                             background: getStatusColor(order.status),
-                                            borderRadius: '20px'
+                                            borderRadius: '20px',
+                                            textTransform: 'capitalize'
                                         }}>
                                             {order.status}
                                         </span>
@@ -329,8 +471,12 @@ const AdminDashboard = () => {
 
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                            {lowStockItems.map((item) => (
-                                <div key={item.id} style={{
+                            {lowStockItems.length === 0 ? (
+                                <div style={{ textAlign: 'center', padding: '20px', color: '#666' }}>
+                                    All items are well stocked!
+                                </div>
+                            ) : lowStockItems.map((item) => (
+                                <div key={item.toy_id} style={{
                                     padding: '15px',
                                     background: '#FFF5F5',
                                     borderRadius: '12px',
@@ -353,18 +499,18 @@ const AdminDashboard = () => {
                                             {item.name}
                                         </div>
                                         <div style={{ fontSize: '14px', color: '#666' }}>
-                                            {item.category}
+                                            {item.category_name || 'Uncategorized'}
                                         </div>
                                     </div>
                                     <div style={{
                                         padding: '8px 16px',
-                                        background: item.stock < 5 ? '#E53E3E' : '#DD6B20',
+                                        background: item.stock === 0 ? '#E53E3E' : item.stock < 5 ? '#DD6B20' : '#FF9800',
                                         color: 'white',
                                         borderRadius: '10px',
                                         fontSize: '16px',
                                         fontWeight: 'bold'
                                     }}>
-                                        {item.stock} left
+                                        {item.stock === 0 ? 'Out!' : `${item.stock} left`}
                                     </div>
                                 </div>
                             ))}
@@ -386,8 +532,12 @@ const AdminDashboard = () => {
                             <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#333' }}>Top Selling Toys</h2>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                            {topSellingToys.map((toy, index) => (
-                                <div key={index} style={{
+                            {topSellingToys.length === 0 ? (
+                                <div style={{ textAlign: 'center', padding: '20px', color: '#666' }}>
+                                    No sales data yet. Start selling to see top products!
+                                </div>
+                            ) : topSellingToys.map((toy, index) => (
+                                <div key={toy.toy_id} style={{
                                     padding: '15px',
                                     background: '#FFF9F0',
                                     borderRadius: '12px',
@@ -412,11 +562,11 @@ const AdminDashboard = () => {
                                         </div>
                                         <div>
                                             <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#333' }}>{toy.name}</div>
-                                            <div style={{ fontSize: '14px', color: '#666' }}>{toy.sales} sales</div>
+                                            <div style={{ fontSize: '14px', color: '#666' }}>{toy.quantity_sold} sold • ${parseFloat(toy.price).toFixed(2)} each</div>
                                         </div>
                                     </div>
                                     <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#38A169' }}>
-                                        ${toy.revenue.toLocaleString()}
+                                        ${parseFloat(toy.revenue).toFixed(2)}
                                     </div>
                                 </div>
                             ))}
@@ -533,8 +683,8 @@ const AdminDashboard = () => {
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
+            </div >
+        </div >
     );
 };
 

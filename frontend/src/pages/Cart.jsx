@@ -3,20 +3,29 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import api from '../services/api';
 
 const Cart = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
-  const { cartItems, updateQuantity, removeFromCart, loading: cartLoading } = useCart();
+  const { cartItems, updateQuantity, removeFromCart, fetchCart, getCartTotals, loading: cartLoading } = useCart();
   const [loading, setLoading] = useState(true);
   const [promoCode, setPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState(null);
   const [promoError, setPromoError] = useState('');
 
   useEffect(() => {
-    // Cart is now managed by CartContext, just set loading to false
-    setLoading(false);
-  }, []);
+    // Fetch cart when page loads (if authenticated)
+    const loadCart = async () => {
+      if (isAuthenticated && fetchCart) {
+        console.log('Cart page: Fetching cart...');
+        await fetchCart();
+      }
+      setLoading(false);
+    };
+    loadCart();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]); // Only re-fetch when auth status changes
 
   const handleUpdateQuantity = async (cartId, newQuantity, stock) => {
     if (newQuantity < 1 || newQuantity > stock) return;
@@ -33,34 +42,35 @@ const Cart = () => {
     handleRemoveItem(cartId);
   };
 
-  const applyPromoCode = () => {
+  const applyPromoCode = async () => {
     setPromoError('');
 
-    // Mock promo validation
-    const validPromos = {
-      'SAVE10': { discount: 10, type: 'percentage' },
-      'SAVE20': { discount: 20, type: 'percentage' },
-      'FLAT5': { discount: 5, type: 'fixed' }
-    };
-
-    if (validPromos[promoCode.toUpperCase()]) {
-      setAppliedPromo({
-        code: promoCode.toUpperCase(),
-        ...validPromos[promoCode.toUpperCase()]
+    try {
+      // Call backend API to validate promo code
+      const response = await api.post('/promo-codes/validate', {
+        code: promoCode,
+        cart_items: cartItems.map(item => ({
+          toy_id: item.toy_id,
+          price: item.toy?.price || item.price || 0,
+          quantity: item.quantity
+        }))
       });
-      setPromoCode('');
-    } else {
-      setPromoError('Invalid promo code');
-    }
 
-    // Uncomment to use real API
-    // try {
-    //     const response = await promoAPI.validate(promoCode);
-    //     setAppliedPromo(response.data.data);
-    //     setPromoCode('');
-    // } catch (error) {
-    //     setPromoError('Invalid or expired promo code');
-    // }
+      if (response.data.success) {
+        const promoData = response.data.data;
+        setAppliedPromo({
+          code: promoData.code,
+          discount: promoData.discount_percentage,
+          type: 'percentage',
+          promo_id: promoData.promo_id,
+          category_id: promoData.category_id
+        });
+        setPromoCode('');
+      }
+    } catch (error) {
+      console.error('Promo validation error:', error);
+      setPromoError(error.response?.data?.message || 'Invalid or expired promo code');
+    }
   };
 
   const removePromo = () => {
@@ -68,15 +78,17 @@ const Cart = () => {
   };
 
   // Calculate totals
-  const subtotal = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const { subtotal: calcSubtotal, tierDiscount: tierDiscountAmount, tierPercentage, tierName } = getCartTotals();
+  const subtotal = calcSubtotal;
   const promoDiscount = appliedPromo
     ? appliedPromo.type === 'percentage'
       ? (subtotal * appliedPromo.discount) / 100
       : appliedPromo.discount
     : 0;
+  const tierDiscountValue = tierDiscountAmount || 0;
   const shipping = subtotal >= 50 ? 0 : 5.99;
-  const tax = (subtotal - promoDiscount) * 0.08; // 8% tax
-  const total = subtotal - promoDiscount + shipping + tax;
+  const tax = (subtotal - promoDiscount - tierDiscountValue) * 0.08; // 8% tax
+  const total = subtotal - promoDiscount - tierDiscountValue + shipping + tax;
 
   // Free shipping progress
   const freeShippingThreshold = 50;
@@ -249,8 +261,8 @@ const Cart = () => {
                   <div style={{ display: 'flex', gap: '20px', padding: '20px 0' }}>
                     {/* Product Image */}
                     <img
-                      src={item.image_url}
-                      alt={item.name}
+                      src={item.toy?.image_url || item.image_url || 'https://via.placeholder.com/120'}
+                      alt={item.toy?.name || item.name || 'Product'}
                       onClick={() => navigate(`/products/${item.toy_id}`)}
                       style={{
                         width: '120px',
@@ -274,14 +286,14 @@ const Cart = () => {
                           cursor: 'pointer'
                         }}
                       >
-                        {item.name}
+                        {item.toy?.name || item.name || 'Product'}
                       </h3>
                       <p style={{ fontSize: '14px', color: '#718096', marginBottom: '12px' }}>
-                        Category: {item.category}
+                        Category: {item.toy?.category_name || item.category || 'Toys'}
                       </p>
 
                       {/* Stock Warning */}
-                      {item.stock < 10 && (
+                      {(item.toy?.stock || item.stock || 0) < 10 && (
                         <div style={{
                           background: '#FFF5E5',
                           color: '#DD6B20',
@@ -292,14 +304,14 @@ const Cart = () => {
                           display: 'inline-block',
                           marginBottom: '12px'
                         }}>
-                          Only {item.stock} left in stock!
+                          Only {item.toy?.stock || item.stock} left in stock!
                         </div>
                       )}
 
                       {/* Quantity Selector */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <button
-                          onClick={() => handleUpdateQuantity(item.cart_id, item.quantity - 1, item.stock)}
+                          onClick={() => handleUpdateQuantity(item.cart_id, item.quantity - 1, item.toy?.stock || item.stock || 999)}
                           disabled={item.quantity <= 1}
                           style={{
                             width: '36px',
@@ -319,8 +331,8 @@ const Cart = () => {
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => handleUpdateQuantity(item.cart_id, item.quantity + 1, item.stock)}
-                          disabled={item.quantity >= item.stock}
+                          onClick={() => handleUpdateQuantity(item.cart_id, item.quantity + 1, item.toy?.stock || item.stock || 999)}
+                          disabled={item.quantity >= (item.toy?.stock || item.stock || 999)}
                           style={{
                             width: '36px',
                             height: '36px',
@@ -330,10 +342,10 @@ const Cart = () => {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            cursor: item.quantity >= item.stock ? 'not-allowed' : 'pointer'
+                            cursor: item.quantity >= (item.toy?.stock || item.stock || 999) ? 'not-allowed' : 'pointer'
                           }}
                         >
-                          <Plus size={16} color={item.quantity >= item.stock ? '#CBD5E0' : '#E53E3E'} />
+                          <Plus size={16} color={item.quantity >= (item.toy?.stock || item.stock || 999) ? '#CBD5E0' : '#E53E3E'} />
                         </button>
                       </div>
 
@@ -379,10 +391,10 @@ const Cart = () => {
                     {/* Price */}
                     <div style={{ textAlign: 'right' }}>
                       <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#E53E3E', marginBottom: '8px' }}>
-                        ${(item.price * item.quantity).toFixed(2)}
+                        ${item.subtotal?.toFixed(2) || ((item.toy?.price || item.price || 0) * item.quantity).toFixed(2)}
                       </div>
                       <div style={{ fontSize: '14px', color: '#718096' }}>
-                        ${item.price.toFixed(2)} each
+                        ${(item.toy?.price || item.price || 0).toFixed(2)} each
                       </div>
                     </div>
                   </div>
@@ -543,6 +555,13 @@ const Cart = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '16px' }}>
                     <span style={{ color: '#48BB78' }}>Discount ({appliedPromo.code})</span>
                     <span style={{ fontWeight: '600', color: '#48BB78' }}>-${promoDiscount.toFixed(2)}</span>
+                  </div>
+                )}
+
+                {tierDiscountValue > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '16px' }}>
+                    <span style={{ color: '#805AD5' }}>Loyalty Discount ({tierPercentage}% {tierName})</span>
+                    <span style={{ fontWeight: '600', color: '#805AD5' }}>-${tierDiscountValue.toFixed(2)}</span>
                   </div>
                 )}
 

@@ -15,6 +15,7 @@ class PromoCode(db.Model):
     # Promo Code Fields
     code = db.Column(db.String(50), unique=True, nullable=False, index=True)
     discount_percentage = db.Column(db.Numeric(5, 2), nullable=False)  # 0.00 to 100.00
+    description = db.Column(db.String(255), nullable=True)
     
     # Optional category filter
     category_id = db.Column(db.Integer, db.ForeignKey('categories.category_id'), nullable=True, index=True)
@@ -51,8 +52,9 @@ class PromoCode(db.Model):
             'promo_id': self.promo_id,
             'code': self.code,
             'discount_percentage': float(self.discount_percentage),
+            'description': self.description,
             'category_id': self.category_id,
-            'category_name': self.category.name if self.category else None,
+            'category_name': self.category.name if self.category else 'All Categories',
             'expiry_date': self.expiry_date.isoformat() if self.expiry_date else None,
             'max_uses': self.max_uses,
             'current_uses': self.current_uses,

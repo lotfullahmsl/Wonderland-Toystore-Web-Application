@@ -103,7 +103,8 @@ class InventoryController:
             price=data['price'],
             stock=data['stock'],
             attributes=data.get('attributes'),
-            image_url=data.get('image_url')
+            image_url=data.get('image_url'),
+            preferred_supplier_id=data.get('preferred_supplier_id')
         )
         
         if toy:
@@ -143,7 +144,8 @@ class InventoryController:
             price=data.get('price'),
             stock=data.get('stock'),
             attributes=data.get('attributes'),
-            image_url=data.get('image_url')
+            image_url=data.get('image_url'),
+            preferred_supplier_id=data.get('preferred_supplier_id')
         )
         
         if toy:
@@ -270,3 +272,62 @@ class InventoryController:
             'data': [toy.to_dict() for toy in low_stock_toys],
             'count': len(low_stock_toys)
         }), 200
+
+    @staticmethod
+    @jwt_required()
+    def import_from_csv():
+        """
+        POST /api/inventory/import-csv
+        Import products from CSV file (Admin only)
+        """
+        # Check admin role
+        claims = get_jwt()
+        if claims.get('role') != 'admin':
+            return jsonify({
+                'success': False,
+                'message': 'Admin access required',
+                'error_code': 'FORBIDDEN'
+            }), 403
+        
+        # Check if file is present
+        if 'file' not in request.files:
+            return jsonify({
+                'success': False,
+                'message': 'No file provided',
+                'error_code': 'NO_FILE'
+            }), 400
+        
+        file = request.files['file']
+        
+        # Check if file is selected
+        if file.filename == '':
+            return jsonify({
+                'success': False,
+                'message': 'No file selected',
+                'error_code': 'NO_FILE'
+            }), 400
+        
+        # Check file extension
+        if not file.filename.endswith('.csv'):
+            return jsonify({
+                'success': False,
+                'message': 'Only CSV files are allowed',
+                'error_code': 'INVALID_FILE_TYPE'
+            }), 400
+        
+        try:
+            # Import products from CSV
+            result = InventoryService.import_from_csv(file)
+            
+            return jsonify({
+                'success': True,
+                'message': f'Successfully imported {result["imported"]} products',
+                'data': result
+            }), 200
+            
+        except Exception as e:
+            return jsonify({
+                'success': False,
+                'message': f'Import failed: {str(e)}',
+                'error_code': 'IMPORT_FAILED'
+            }), 500
